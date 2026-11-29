@@ -36,7 +36,7 @@ except Exception:                       # pragma: no cover
     serveur = None
 
 QUOTAS = {"upset": 1, "ref": 1, "rivalry": nw.RIV_JOUR, "injury": nw.INJ_JOUR, "brief": nw.BREVES_JOUR}
-SALE = re.compile(r"None|\{|\}|\ba [aeiou]|\s{2}|\.\.(?!\.)|nan\b")
+SALE = re.compile(r"None|\{|\}|\ba [aeiou]|\s{2}|\.\.(?!\.)|\bnan\b")
 
 
 def semaine(dossier, n=None):
