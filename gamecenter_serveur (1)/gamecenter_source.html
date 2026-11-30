@@ -9511,7 +9511,9 @@ async function trkFetch(){
   if(TRK.busy) return; TRK.busy=true;
   const tok=PLAYER&&PLAYER.token||'';
   try{ TRK.d=await api('/tracking'+(tok?'?token='+encodeURIComponent(tok):'')); TRK.tok=tok; TRK.err=0; }
-  catch(e){ TRK.err++; TRK.retry=Date.now()+Math.min(60e3,5e3*TRK.err); }
+  catch(e){ TRK.err++; TRK.retry=Date.now()+Math.min(60e3,5e3*TRK.err);
+    /* 30/11/2026 : réessayer de soi-même ; sinon l'onglet restait sur « Loading… » jusqu'au prochain affichage */
+    setTimeout(()=>{ if(VIEW==='insights'&&(INS.tab==='tracking'||INS.tab==='recap')) renderInsights(nowMs(),true); },Math.min(60e3,5e3*TRK.err)+50); }
   finally{ TRK.busy=false; }
   if(VIEW==='insights') renderInsights(nowMs(),true);
 }

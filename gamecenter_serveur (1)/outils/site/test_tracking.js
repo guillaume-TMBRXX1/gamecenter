@@ -33,6 +33,7 @@ const api=async(port,u,body)=>{ const r=await fetch(`http://localhost:${port}/ap
 const ouvrir=async(b,port,opts,tok,name)=>{ const ctx=await b.newContext(Object.assign({viewport:{width:1440,height:1000}},opts||{}));
   const p=await ctx.newPage(); p.errs=[]; p.on('pageerror',e=>p.errs.push(e.message));
   if(tok) await ctx.addInitScript(([t,n])=>localStorage.setItem('gc-player-v1',JSON.stringify({token:t,name:n,account:true})),[tok,name]);
+  p.trk=[]; p.on('response',r=>{ if(r.url().includes('/api/tracking')) p.trk.push(r.status()); }); p.on('requestfailed',r=>{ if(r.url().includes('/api/tracking')) p.trk.push('échec '+((r.failure()||{}).errorText||'')); });
   await p.goto(`http://localhost:${port}/`,{timeout:90000}); await p.waitForFunction(()=>window.__gc&&window.__gc.season,null,{timeout:90000}); return p; };
 const rail=async p=>{ if(await p.$('#viewInsights:not([hidden])')) return;
   const b=await p.$('.rail-btn[data-view="insights"]');
@@ -43,7 +44,7 @@ const onglet=async(p,tab)=>{ await rail(p);
   try{ await p.waitForFunction(t=>{ const b=document.querySelector(`#viewInsights [data-ins-tab="${t}"]`); return b&&b.getAttribute('aria-selected')==='true'&&!/Loading…/.test(document.getElementById('viewInsights').textContent); },tab,{timeout:30000}); }
   catch(e){ /* 30/11/2026 : ce que l'écran montrait (délai dépassé sur GitHub seulement) */
     console.log('    onglet '+tab+' : '+JSON.stringify(await p.evaluate(t=>{ const v=document.getElementById('viewInsights'), b=document.querySelector(`#viewInsights [data-ins-tab="${t}"]`);
-      return {hidden:v&&v.hidden,selected:b&&b.getAttribute('aria-selected'),text:v?v.textContent.replace(/\s+/g,' ').slice(0,300):null}; },tab).catch(()=>null)));
+      return {hidden:v&&v.hidden,selected:b&&b.getAttribute('aria-selected'),text:v?v.textContent.replace(/\s+/g,' ').slice(0,300):null}; },tab).catch(()=>null))+' · /api/tracking : '+JSON.stringify(p.trk||[]));
     throw e; } };
 const shot=async(p,nom,full)=>{ if(SHOTS){ fs.mkdirSync(SHOTS,{recursive:true}); await p.waitForTimeout(900); await p.screenshot({path:path.join(SHOTS,nom),fullPage:!!full}); } };
 const colonne=(p,i)=>p.$$eval('#viewInsights table.trk tbody tr',(rs,i)=>rs.map(r=>r.children[i].textContent.trim()),i);

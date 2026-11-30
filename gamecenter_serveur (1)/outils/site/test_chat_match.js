@@ -138,7 +138,7 @@ const attendre=async(p,fn,arg,ms=8000)=>{ try{ await p.waitForFunction(fn,arg,{t
     const pr=await ph.$eval('#mChat',e=>{ const r=e.getBoundingClientRect(); return {x:r.left,y:r.top,w:r.width,h:r.height}; });
     check(pr.x>=-1&&pr.y>=-1&&pr.x+pr.w<=391&&pr.y+pr.h<=845,`téléphone : le tiroir tient dans l’écran (${pr.w|0} × ${pr.h|0})`);
     check(pr.h<844*0.6,'téléphone : le tiroir prend une partie du match tourné (le terrain reste visible)');
-    check((await textes(ph)).includes('What a catch on that drive'),'téléphone : messages à la position (action 45)');
+    check(await attendre(ph,()=>[...document.querySelectorAll('#mChatLog .chat-b')].some(e=>e.textContent==='What a catch on that drive'),null,10000),'téléphone : messages à la position (action 45)');   /* chargés : jusqu'à 10 s sur une machine lente */
     errs.push(...ph.errs); await ph.context().close();
 
     /* ---- General : le bouclier anti-spoiler ---- */
