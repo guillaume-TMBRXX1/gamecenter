@@ -123,8 +123,10 @@ async function server(){
           const SUB=/comes in(?! un(?:blocked|touched))|is in at quarterback/;
           const note=SUB.test(G.rpFeedItem(g,P).text), line=(G.playLine(Object.assign({},g,{idx:k}),P)||{}).text||'';
           const notable=subs.some(x=>x.pos==='QB'&&x.reason==='garbage')||subs.some(x=>x.side==='def'&&x.pos==='CB2'&&RO[x.in].pos==='LB');
+          /* 30/11/2026 (w10-r07, action 128) : un remplaçant qui entre pour un blessé est annoncé, à raison : ni « ordinaire »,
+             ni l'un des changements marquants vérifiés ci-dessus */
           if(notable){ out.notes.push(note); if(P.result!=='penalty') out.lines.push(/comes in|is in at quarterback|on the field/.test(line)); }   /* 07/11/2026 : a flag, the commentator talks about the flag first */
-          else out.quiet.push(!note&&!SUB.test(line));
+          else if(!subs.some(x=>x.reason==='injury')) out.quiet.push(!note&&!SUB.test(line));
         }
       });
       // fin de match : énergie dans la fiche ; onglet Players (snaps)
