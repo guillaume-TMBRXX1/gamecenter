@@ -16,7 +16,7 @@ let fail=0; const check=(c,msg)=>{ console.log((c?'  ✓ ':'  ✗ ')+msg); if(!c
 
 function feeds(){
   const all=[];
-  for(const w of fs.readdirSync(WEEKS).filter(w=>w.startsWith('week_')).sort().reverse()){
+  for(const w of fs.readdirSync(WEEKS).filter(w=>w.startsWith('week_')&&require('./semaines').avecFinale(WEEKS,w)).sort().reverse()){
     const dir=path.join(WEEKS,w,'games');
     for(const f of fs.readdirSync(dir).sort()) all.push({file:path.join(dir,f),src:`${w}/${f}`});
   }
@@ -69,7 +69,7 @@ function feedAvecBanc(){
 async function server(){
   const data=fs.mkdtempSync(path.join(os.tmpdir(),'gc-banc-'));
   process.on('exit',()=>{ try{ fs.rmSync(data,{recursive:true,force:true}); }catch(e){} });   /* la copie des données ne reste pas dans le dossier temporaire */
-  const w=fs.readdirSync(WEEKS).filter(w=>w.startsWith('week_')).sort().pop();
+  const w=fs.readdirSync(WEEKS).filter(w=>w.startsWith('week_')&&require('./semaines').avecFinale(WEEKS,w)).sort().pop();
   fs.cpSync(path.join(WEEKS,w),path.join(data,'weeks',w),{recursive:true});
   const p=spawn('python3',['-m','uvicorn','serveur:app','--port',String(PORT)],{cwd:ROOT,env:Object.assign({},process.env,{GC_DATA:data,GC_TEST_HOOK:'1'}),stdio:'ignore'});
   for(let i=0;i<160;i++){ try{ const r=await fetch(`http://localhost:${PORT}/api/time`); if(r.ok) return p; }catch(e){} await new Promise(r=>setTimeout(r,250)); }
@@ -123,8 +123,10 @@ async function server(){
           const SUB=/comes in(?! un(?:blocked|touched))|is in at quarterback/;
           const note=SUB.test(G.rpFeedItem(g,P).text), line=(G.playLine(Object.assign({},g,{idx:k}),P)||{}).text||'';
           const notable=subs.some(x=>x.pos==='QB'&&x.reason==='garbage')||subs.some(x=>x.side==='def'&&x.pos==='CB2'&&RO[x.in].pos==='LB');
+          /* 30/11/2026 (w10-r07, action 128) : un remplaçant qui entre pour un blessé est annoncé, à raison : ni « ordinaire »,
+             ni l'un des changements marquants vérifiés ci-dessus */
           if(notable){ out.notes.push(note); if(P.result!=='penalty') out.lines.push(/comes in|is in at quarterback|on the field/.test(line)); }   /* 07/11/2026 : a flag, the commentator talks about the flag first */
-          else out.quiet.push(!note&&!SUB.test(line));
+          else if(!subs.some(x=>x.reason==='injury')) out.quiet.push(!note&&!SUB.test(line));
         }
       });
       // fin de match : énergie dans la fiche ; onglet Players (snaps)

@@ -13,7 +13,7 @@ let fails=0; const ok=(c,msg)=>{ console.log((c?'  ✓ ':'  ✗ ')+msg); if(!c){
 async function server(at,port){
   const data=fs.mkdtempSync(path.join(os.tmpdir(),'gc-fin-'));
   process.on('exit',()=>{ try{ fs.rmSync(data,{recursive:true,force:true}); }catch(e){} });   /* la copie des données ne reste pas dans le dossier temporaire */
-  fs.cpSync(WEEKS,path.join(data,'weeks'),{recursive:true});
+  for(const w of fs.readdirSync(WEEKS).filter(w=>w.startsWith('week_')&&require('./semaines').avecFinale(WEEKS,w))) fs.cpSync(path.join(WEEKS,w),path.join(data,'weeks',w),{recursive:true});
   const p=spawn('python3',['-m','uvicorn','serveur:app','--port',String(port)],{cwd:ROOT,env:Object.assign({},process.env,{GC_DATA:data,GC_TEST_HOOK:'1',GC_DEMO_AT:at,GC_PUSH_LOOP:'0'}),stdio:'ignore'});
   for(let i=0;i<80;i++){ try{ const r=await fetch(`http://localhost:${port}/api/time`); if(r.ok) return p; }catch(e){} await new Promise(r=>setTimeout(r,250)); }
   p.kill(); throw new Error('server did not start');
@@ -21,7 +21,7 @@ async function server(at,port){
 
 (async()=>{
   /* une heure où des matchs de la dernière semaine sont finis et aucun n'est en direct : la tuile Prime Time est un replay */
-  const week=fs.readdirSync(WEEKS).filter(w=>w.startsWith('week_')).sort().pop();
+  const week=fs.readdirSync(WEEKS).filter(w=>w.startsWith('week_')&&require('./semaines').avecFinale(WEEKS,w)).sort().pop();
   const W=JSON.parse(fs.readFileSync(path.join(WEEKS,week,'week.json'),'utf8'));
   const at=W.week.start+'T23:30:00+02:00';
   const srv=await server(at,8133), b=await chromium.launch({executablePath:EXE});

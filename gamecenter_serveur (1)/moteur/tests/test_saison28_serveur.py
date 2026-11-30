@@ -1,0 +1,104 @@
+"""Saison de 28 jours (S-2) : le serveur avec une semaine sans demi-finale ni finale (semaines 1 à 3 d'une saison).
+
+  Chargement   une semaine sans playoffs se charge (pas de finale) ; elle se termine à la fin de son dernier match
+  État         public_state : pas de champion, la saison (season) transmise ; standings à la fin des créneaux
+  Futures      fermés (« na ») et réglés « push » : aucun futures sans playoffs
+  Ouverture    la semaine d'après s'ouvre après le dernier match d'une semaine sans finale ; une semaine du vendredi
+               coupe celle du lundi d'avant (passage aux saisons de 28 jours, 04/12/2026)
+  Générateur   le début de la semaine suivante : lundi + 7 jusqu'au 04/12, puis le vendredi ; --lundi accepte un vendredi
+
+    python -m unittest moteur.tests.test_saison28_serveur        (depuis « gamecenter_serveur (1) »)
+"""
+import json
+import os
+import shutil
+import tempfile
+import unittest
+from datetime import date
+
+from moteur.tests import test_serveur as ts
+
+serveur = ts.serveur
+
+
+@unittest.skipUnless(serveur is not None and ts.SEMAINES, "serveur.py non importable ou pas de semaine")
+class SemaineSansPlayoffs(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        src = ts.SEMAINES[-1]
+        cls.tmp = tempfile.mkdtemp(prefix="gc-s28-")
+        dst = os.path.join(cls.tmp, "week_2026-12-04")
+        os.mkdir(dst)
+        os.symlink(os.path.join(src, "games"), os.path.join(dst, "games"))
+        with open(os.path.join(src, "week.json"), encoding="utf-8") as fh:
+            d = json.load(fh)
+        reg = [g for g in d["schedule"] if g["phase"] == "regular" and g["slot"] <= 2]
+        d["schedule"] = reg
+        d["standings_by_slot"] = d["standings_by_slot"][:2]
+        d["futures"] = d["futures"][:3]
+        d["champion"] = d["runner_up"] = d["seeds"] = None
+        d["season"] = {"number": 1, "start": "2026-12-04", "week": 1, "days": list(range(1, 8))}
+        with open(os.path.join(dst, "week.json"), "w", encoding="utf-8") as fh:
+            json.dump(d, fh)
+        cls.w = serveur.Week(dst)
+        cls.full = serveur.Week(src)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def test_chargement_et_fin(self):
+        w = self.w
+        self.assertIsNone(w.final)
+        self.assertEqual(w.semis, [])
+        self.assertEqual(w.last["end"], max(g["end"] for g in w.sched))
+        self.assertFalse(w.fini(w.last["end"] - 1))
+        self.assertTrue(w.fini(w.last["end"]))
+        self.assertEqual(w.season["number"], 1)
+
+    def test_etat_public(self):
+        w = self.w
+        t = w.last["end"] + 1000
+        st = w.public_state(t)
+        self.assertIsNone(st["champion"])
+        self.assertEqual(st["season"]["week"], 1)
+        self.assertIsNotNone(st["standings"])                       # tous les créneaux de la semaine joués
+        self.assertEqual(len(w.public_state(w.sched[0]["ko"] - 1)["schedule"]), len(w.sched))
+
+    def test_futures_fermes(self):
+        w = self.w
+        team = next(iter(w.doc["teams"]))
+        q = w.quote(f"fut:ai_bowl:{team}", w.sched[0]["ko"] - 60_000)
+        self.assertEqual(q["locked"], "na")
+        self.assertEqual(w.settle_leg(f"fut:ai_bowl:{team}", None, w.last["end"] + 1), ("push", 0))
+        g = w.reg[0]
+        res, at = w.settle_leg(f"{g['id']}:ml:home", None, g["end"])
+        self.assertIn(res, ("won", "lost", "push"))
+
+    def test_ouverture_apres_le_dernier_match(self):
+        sauve = dict(serveur._WEEKS)
+        try:
+            serveur._WEEKS.clear()
+            serveur._WEEKS.update({"a": self.full, "b": self.w})
+            serveur._assign_opens()
+            # la semaine du vendredi s'ouvre au plus tard le vendredi 00:00, avant la finale de celle du lundi
+            self.assertEqual(self.w.open, min(self.w.monday, self.full.final["end"] + serveur.OPEN_AFTER_FINAL_MIN * 60_000))
+        finally:
+            serveur._WEEKS.clear()
+            serveur._WEEKS.update(sauve)
+            serveur._assign_opens()
+
+
+class Generateur(unittest.TestCase):
+    def test_passage_au_vendredi(self):
+        import generer_semaine as G
+        self.assertEqual(G.next_week_start(date(2026, 11, 23)), date(2026, 11, 30))
+        self.assertEqual(G.next_week_start(date(2026, 11, 30)), date(2026, 12, 4))
+        self.assertEqual(G.next_week_start(date(2026, 12, 4)), date(2026, 12, 11))
+        self.assertTrue(G.week_start_ok(date(2026, 12, 4)))
+        self.assertFalse(G.week_start_ok(date(2026, 12, 7)))
+        self.assertTrue(G.week_start_ok(date(2026, 11, 30)))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -8,6 +8,7 @@ joueur, résultats seulement après sa réponse, limite en série) et interrupte
 """
 import asyncio
 import glob
+from moteur.tests import semaines as _semaines
 import json
 import os
 import re
@@ -25,8 +26,7 @@ sys.path.insert(0, RACINE)
 import actualites as nw
 from moteur import histoire, insights, rivalites
 
-SEMAINES = sorted(glob.glob(os.path.join(RACINE, "data", "weeks", "week_*")))
-
+SEMAINES = _semaines.filtrer(sorted(glob.glob(os.path.join(RACINE, "data", "weeks", "week_*"))))   # semaines avec Grand Final (saison de 28 jours : moteur/tests/semaines.py)
 try:                                    # le serveur (fastapi) n'est pas installé partout : tests sautés
     os.environ.setdefault("GC_DATA", tempfile.mkdtemp(prefix="gc-news-"))
     os.environ.setdefault("GC_PUSH_LOOP", "0")

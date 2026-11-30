@@ -4,6 +4,7 @@ stade (outils/video/faire_video.py, sans filmer : le tournage est vérifié à l
     python -m unittest discover -s moteur/tests -t .        (depuis « gamecenter_serveur (1) »)
 """
 import glob
+from moteur.tests import semaines as _semaines
 import importlib
 import json
 import os
@@ -18,7 +19,7 @@ sys.path.insert(0, os.path.join(RACINE, "outils", "video"))
 import choisir as C  # noqa: E402
 import faire_video as V  # noqa: E402
 
-SEMAINES = sorted(glob.glob(os.path.join(RACINE, "data", "weeks", "week_*")))
+SEMAINES = _semaines.filtrer(sorted(glob.glob(os.path.join(RACINE, "data", "weeks", "week_*"))))   # semaines avec Grand Final (saison de 28 jours : moteur/tests/semaines.py)
 PARIS = re.compile(r"\b(odds|bets?|betting|wagers?|parlays?|gambl\w*|picks?(?!-six)|casino|stakes?|cash.?out)\b", re.I)   # « Pick-six » : du football
 
 

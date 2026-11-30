@@ -33,7 +33,7 @@ const FANS_MS=60000;
 let fail=0; const check=(c,msg)=>{ console.log((c?'  ✓ ':'  ✗ ')+msg); if(!c) fail++; };
 
 /* ---- les données : copie des deux dernières semaines, une question posée ---- */
-const NOMS=fs.readdirSync(WEEKS).filter(n=>n.startsWith('week_')).sort().slice(-2);
+const NOMS=fs.readdirSync(WEEKS).filter(n=>n.startsWith('week_')&&require('./semaines').avecFinale(WEEKS,n)).sort().slice(-2);
 const DATA=fs.mkdtempSync(path.join(os.tmpdir(),'gc-fo4-'));
 process.on('exit',()=>{ try{ fs.rmSync(DATA,{recursive:true,force:true}); }catch(e){} });
 for(const n of NOMS) fs.cpSync(path.join(WEEKS,n),path.join(DATA,'weeks',n),{recursive:true});

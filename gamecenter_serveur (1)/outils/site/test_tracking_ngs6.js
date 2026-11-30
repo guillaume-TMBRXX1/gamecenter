@@ -12,7 +12,7 @@ const ROOT=path.resolve(__dirname,'..','..'), WEEKS=path.join(ROOT,'data','weeks
 const EXE=process.env.CHROMIUM_PATH||(fs.existsSync('/opt/pw-browsers/chromium')?'/opt/pw-browsers/chromium':undefined);
 let fail=0; const check=(c,msg)=>{ console.log((c?'  ✓ ':'  ✗ ')+msg); if(!c) fail++; };
 
-const DERNIERE=fs.readdirSync(WEEKS).filter(w=>w.startsWith('week_')).sort().pop();
+const DERNIERE=fs.readdirSync(WEEKS).filter(w=>w.startsWith('week_')&&require('./semaines').avecFinale(WEEKS,w)).sort().pop();
 const W=JSON.parse(fs.readFileSync(path.join(WEEKS,DERNIERE,'week.json'),'utf8'));
 const KO=W.schedule.map(g=>Date.parse(g.kickoff)).sort((a,b)=>a-b);
 const DEMO=new Date(KO[KO.length-1]+3*3600e3).toISOString();   /* la Grand Final jouée : la semaine est finie */
@@ -21,7 +21,7 @@ async function server(port,env){
   const data=fs.mkdtempSync(path.join(os.tmpdir(),'gc-ngs6-'));
   process.on('exit',()=>{ try{ fs.rmSync(data,{recursive:true,force:true}); }catch(e){} });
   fs.mkdirSync(path.join(data,'weeks'));
-  for(const w of fs.readdirSync(WEEKS).filter(w=>w.startsWith('week_'))) fs.symlinkSync(path.join(WEEKS,w),path.join(data,'weeks',w));
+  for(const w of fs.readdirSync(WEEKS).filter(w=>w.startsWith('week_')&&require('./semaines').avecFinale(WEEKS,w))) fs.symlinkSync(path.join(WEEKS,w),path.join(data,'weeks',w));
   const p=spawn('python3',['-m','uvicorn','serveur:app','--port',String(port)],{cwd:ROOT,
     env:Object.assign({},process.env,{GC_DATA:data,GC_TEST_HOOK:'1',GC_PUSH_LOOP:'0',GC_DEMO_AT:DEMO},env),stdio:'ignore'});
   for(let i=0;i<240;i++){ try{ const r=await fetch(`http://localhost:${port}/api/time`); if(r.ok) return p; }catch(e){} await new Promise(r=>setTimeout(r,250)); }

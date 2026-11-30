@@ -7867,9 +7867,9 @@ function seasonTileMeta(g){
 }
 function seasonNextTile(t){
   if(!NEXT_GAMES.length){
-    const fin=SCHED.find(g=>g.phase==='ai_bowl'); const done=gStatus(fin,t)==='final';
+    const fin=SCHED.find(g=>g.phase==='ai_bowl'); const done=!!fin&&gStatus(fin,t)==='final';
     return `<article class="tile next"><div class="next-top"><span class="label">${done?'Grand Final champion':'Week complete'}</span><div class="countdown sm">${done?esc(TEAMS[SW.champion].name):'—'}</div><span class="next-sub">Week ${SW.week.index} · ${esc(dStr(W_FIRST))} → ${esc(dStr(W_END))}</span></div>
-      <div class="next-body"><p class="np-note">The next week starts Monday at 10:00 with a fresh export from the engine.</p><button class="ghost" type="button" data-view-go="standings">Final standings</button></div></article>`;
+      <div class="next-body"><p class="np-note">${SW.season?'The next week starts Friday at 11:00 with a fresh export from the engine.':'The next week starts Monday at 10:00 with a fresh export from the engine.'}</p><button class="ghost" type="button" data-view-go="standings">Final standings</button></div></article>`;
   }
   const s0=NEXT_GAMES[0];
   const rows=NEXT_GAMES.map(s=>{ if(!revealed(s,t)) return `<div class="nx-game"><div class="nt">${esc(teamLabel(s,'away',t))}</div><div class="nt">${esc(teamLabel(s,'home',t))}</div><p class="np-note">${s.phase==='ai_bowl'?'The pairing is known once both semi-finals are over.':'Seeds are set on Friday at 23:30.'}</p></div>`;
@@ -8459,7 +8459,7 @@ function renderSchedule(t){
       return bet?`<div class="sch-game${opn?' open':''}" data-g="${g.id}" style="--ta:var(--t-${g.away.toLowerCase()});--th:var(--t-${g.home.toLowerCase()})">${row}${schMarketsHTML(g,t).replace('class="sch-drop"',opn?'class="sch-drop"':'class="sch-drop" inert')}</div>`:row; }).join('')}</details>`; }).join('');
   const key='sch|'+SCH_FILTER+'|'+SCH_TEAM+'|'+SCH_BET+'|'+JSON.stringify(SCH_OPEN)+'|'+SCHED.map(g=>gStatus(g,t)[0]).join('')+'|'+Math.floor(t/60000)+'|'+slip.picks.map(p=>p.key).join(',')+'|'+(t>=WEEK_OPEN)+'|'+pushSig();
   if(el._k===key) return; el._k=key;
-  el.innerHTML=`<div class="view-head"><h2>Schedule</h2><p class="eyebrow">Week ${SW.week.index} · all times Brussels · a kickoff every 30 min, 10:00–22:00, Monday to Friday · playoffs Saturday and Sunday</p>
+  el.innerHTML=`<div class="view-head"><h2>Schedule</h2><p class="eyebrow">Week ${SW.week.index} · all times Brussels · ${SW.season?'a game every hour, 11:00–20:00, then the featured games at 21:00 and 02:00':'a kickoff every 30 min, 10:00–22:00, Monday to Friday · playoffs Saturday and Sunday'}</p>
     <div class="seg" role="tablist" aria-label="Schedule filter">${[['all','All games'],['upcoming','Upcoming'],['results','Results']].map(([k,l])=>`<button type="button" role="tab" data-schf="${k}" aria-selected="${SCH_FILTER===k}">${l}</button>`).join('')}</div>
     ${SCH_PLUS?`<div class="sch-teams" role="group" aria-label="Filter by team"><button type="button" data-schteam="" aria-pressed="${!SCH_TEAM}">All teams</button>${Object.keys(SW.teams).sort().map(a=>`<button type="button" data-schteam="${a}" data-tm="${a}" aria-pressed="${SCH_TEAM===a}" title="${esc(TEAMS[a].name)}">${a}</button>`).join('')}</div>`:''}</div>
     <div class="card sch">${rows||`<p class="st-none">${SCH_TEAM?`No ${SCH_FILTER==='results'?'result':SCH_FILTER==='upcoming'?'upcoming game':'game'} for ${esc(TEAMS[SCH_TEAM].name)} here.`:'Nothing here yet.'}</p>`}</div>`;
@@ -8482,17 +8482,17 @@ function renderStandings(t){
     return `<div class="bk-g"><div class="bk-h"><span class="label">${esc(PHASE[g.phase])}</span><span class="bk-when">${esc(dStr(g.ko))} ${esc(tStr(g.ko))}</span></div>${line('away')}${line('home')}
       ${st!=='upcoming'?`<button class="link" type="button" data-sched="${g.id}">${st==='live'?'Watch live →':'Replay →'}</button>`:''}</div>`; };
   const mk=(m,lab)=>`<tr><th scope="row">${lab}</th>${Object.keys(SW.teams).map(a=>`<td>${futOdd(m,a,t)}</td>`).join('')}</tr>`;
-  el.innerHTML=`<div class="view-head"><h2>Standings</h2><p class="eyebrow">${locked?'<b>Locked</b> · final regular-season table · seeds set for the playoffs':`After ${S.slot} of ${NSLOTS} rounds · locks Friday 23:30`}</p></div>
+  el.innerHTML=`<div class="view-head"><h2>Standings</h2><p class="eyebrow">${locked?'<b>Locked</b> · final regular-season table · seeds set for the playoffs':`After ${S.slot} of ${NSLOTS} rounds${SW.season?'':' · locks Friday 23:30'}`}</p></div>
     ${divTables}<div class="card">${LG?'<div class="card-h"><h2>League</h2><span class="label"># = league rank</span></div>':''}<div class="st-scroll"><table class="tst stand">${thead}<tbody>${tb}</tbody></table></div>
     <p class="np-note">Tiebreakers: win percentage (ties count half) → head-to-head among tied teams → point differential → points scored → draw.</p></div>
-    <div class="st-two"><div class="card"><div class="card-h"><h2>Playoffs</h2><span class="label">${locked?'Seeds set':'Seeds after the lock'}</span></div><div class="bracket">${bx(po[0])}${bx(po[1])}${bx(po[2])}</div></div>
+    ${!po.length?'':`<div class="st-two"><div class="card"><div class="card-h"><h2>Playoffs</h2><span class="label">${locked?'Seeds set':'Seeds after the lock'}</span></div><div class="bracket">${bx(po[0])}${bx(po[1])}${bx(po[2])}</div></div>
     <div class="card"><div class="card-h"><h2>Futures</h2><span class="label">Engine odds · ${F.after_slot?`after slot ${F.after_slot}`:'before the week'}</span></div>
       <div class="st-scroll">${Object.keys(SW.teams).length>4
         ? `<table class="tst fut"><thead><tr><th scope="col">Team</th><th>Reg. season</th><th>Grand Final berth</th><th>Grand Final</th></tr></thead>
            <tbody>${Object.keys(SW.teams).map(a=>`<tr><th scope="row"><span class="abbr">${TEAMS[a].abbr}</span></th>${['regular_season','reach_final','ai_bowl'].map(m=>`<td>${futOdd(m,a,t)}</td>`).join('')}</tr>`).join('')}</tbody></table>`
         : `<table class="tst fut"><thead><tr><th scope="col">Market</th>${Object.keys(SW.teams).map(a=>`<th><span class="abbr">${TEAMS[a].abbr}</span></th>`).join('')}</tr></thead>
       <tbody>${mk('regular_season','Regular season winner')}${mk('reach_final','Reaches the Grand Final')}${mk('ai_bowl','Wins the Grand Final')}</tbody></table>`}</div>
-      <p class="np-note">20 000 simulated ends of the week from the engine's game odds · 8% margin · tap a price to add it to your slip. ${anyLive(t)?'<b>Paused while games are live</b> — new prices after the slot.':'Futures pause while games are live and reopen with the prices after each slot.'}</p></div></div>`;
+      <p class="np-note">20 000 simulated ends of the week from the engine's game odds · 8% margin · tap a price to add it to your slip. ${anyLive(t)?'<b>Paused while games are live</b> — new prices after the slot.':'Futures pause while games are live and reopen with the prices after each slot.'}</p></div></div>`}`;
 }
 function unitBar(lab,v){ return `<div class="pc-attr"><span>${lab}</span><i class="pc-bar o"><b style="width:${clamp((v-60)/35*100,4,100)}%"></b></i><em>${Math.round(v)}</em></div>`; }
 function teamResultRows(abbr,t){
@@ -9216,6 +9216,7 @@ function watchTick(t){
 function clockPresets(){
   const slot=n=>{ const g=SCHED.find(x=>x.phase==='regular'&&x.slot===n); return g?g.ko:null; };
   const sf=SCHED.find(g=>g.id.endsWith('sf1')), fin=SCHED.find(g=>g.phase==='ai_bowl');
+  if(!sf||!fin) return [['Before the first kickoff',slot(1)-15*60e3],['First game',slot(1)+2*60e3],['Midweek',slot(Math.max(1,Math.ceil(NSLOTS/2)))+5*60e3],['After the last game',W_END+60e3]];
   return [[`Monday ${tStr(slot(1)-15*60e3)} · before the first kickoff`,slot(1)-15*60e3],[`Monday ${tStr(slot(1))} · week opens`,slot(1)+2*60e3],['Midweek',slot(Math.ceil(NSLOTS/2))+5*60e3],['Friday · last round',slot(NSLOTS)+5*60e3],
     ['Saturday 16:00 · semi-final',sf.ko+5*60e3],['Sunday 22:00 · Grand Final',fin.ko+5*60e3],['After the Grand Final',W_END+60e3]];
 }
@@ -9510,7 +9511,9 @@ async function trkFetch(){
   if(TRK.busy) return; TRK.busy=true;
   const tok=PLAYER&&PLAYER.token||'';
   try{ TRK.d=await api('/tracking'+(tok?'?token='+encodeURIComponent(tok):'')); TRK.tok=tok; TRK.err=0; }
-  catch(e){ TRK.err++; TRK.retry=Date.now()+Math.min(60e3,5e3*TRK.err); }
+  catch(e){ TRK.err++; TRK.retry=Date.now()+Math.min(60e3,5e3*TRK.err);
+    /* 30/11/2026 : réessayer de soi-même ; sinon l'onglet restait sur « Loading… » jusqu'au prochain affichage */
+    setTimeout(()=>{ if(VIEW==='insights'&&(INS.tab==='tracking'||INS.tab==='recap')) renderInsights(nowMs(),true); },Math.min(60e3,5e3*TRK.err)+50); }
   finally{ TRK.busy=false; }
   if(VIEW==='insights') renderInsights(nowMs(),true);
 }
@@ -9839,6 +9842,7 @@ const amOf=d=>d>=2?(d-1)*100:-100/(d-1);           /* decimal → the page's int
 const FUT_M={regular_season:['Regular season winner','to win the regular season'],reach_final:['Reaches the Grand Final','to reach the Grand Final'],ai_bowl:['Wins the Grand Final','to win the Grand Final']};
 function anyLive(t){ return SCHED.some(g=>gStatus(g,t)==='live'); }
 function futClose(m){
+  if(!SCHED.some(g=>g.phase==='ai_bowl')) return -Infinity;   /* saison de 28 jours : pas de futures sans playoffs */
   const ko=ph=>SCHED.filter(g=>g.phase===ph).map(g=>g.ko);
   return m==='regular_season'?Math.max(...SCHED.filter(g=>g.phase==='regular'&&g.slot===NSLOTS).map(g=>g.ko)):m==='reach_final'?Math.min(...ko('semifinal')):Math.min(...ko('ai_bowl'));
 }
@@ -9893,6 +9897,7 @@ function settleLeg(key,line,t){
   let res=null, at=0;
   if(key.startsWith('fut:')){
     const [,m,a]=key.split(':');
+    if(!SCHED.some(g=>g.phase==='ai_bowl')) return {res:'push',at:0};
     if(m==='regular_season'){ at=Math.max(...SCHED.filter(g=>g.phase==='regular').map(g=>g.end)); if(t>=at) res=SW.standings[0].team===a?'won':'lost'; }
     else if(m==='reach_final'){ at=Math.max(...SCHED.filter(g=>g.phase==='semifinal').map(g=>g.end)); const fin=SCHED.find(g=>g.phase==='ai_bowl'); if(t>=at) res=(fin.home===a||fin.away===a)?'won':'lost'; }
     else { const fin=SCHED.find(g=>g.phase==='ai_bowl'); at=fin.end; if(t>=at) res=SW.champion===a?'won':'lost'; }
@@ -9997,6 +10002,7 @@ function withFocus(fn){
 function betContext(r,t){
   if(r.st==='cashed'&&r.cash) return `Cashed out ${dStr(r.cash.at)} · ${tStr(r.cash.at)}`;
   if(r.key.startsWith('fut:')){ const m=r.key.split(':')[1];
+    if(!SCHED.some(g=>g.phase==='ai_bowl')) return 'Season futures';
     if(r.st&&r.st!=='open') return m==='regular_season'?`Regular season won by ${TEAMS[SW.standings[0].team].name}`:m==='reach_final'?'Grand Final: '+TEAMS[SCHED.find(g=>g.phase==='ai_bowl').away].abbr+' @ '+TEAMS[SCHED.find(g=>g.phase==='ai_bowl').home].abbr:`Grand Final won by ${TEAMS[SW.champion].name}`;
     return m==='regular_season'?'Settles after the last regular-season round (Friday)':m==='reach_final'?'Settles after the semi-finals (Saturday)':'Settles after the Grand Final (Sunday)'; }
   if(r.legs){ const rs=r.legs.map(l=>settleLeg(l.key,l.line,t).res), w=rs.filter(x=>x==='won').length, open=rs.filter(x=>x==null).length;
@@ -11595,7 +11601,10 @@ function chatMuted(){ const m=lsGet(CHAT_MUTE_KEY); return Array.isArray(m)?m:[]
 function chatEl(tag,cls,text){ const e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e; }
 function chatTime(ts){ const d=new Date(ts), n=new Date(nowMs());
   return d.toDateString()===n.toDateString()?tStr(ts):dStr(ts)+' '+tStr(ts); }
-function chatMine(m){ return !!(CH.st&&CH.st.a&&m.a===CH.st.a); }
+/* 30/11/2026 : un message envoyé depuis cette page est à soi même si l'état du salon General n'est pas chargé (chat d'un
+   match ouvert seul) : sinon, rechargé pendant un retour en arrière du replay, il attendait d'être « atteint » */
+const CHAT_SENT=new Set(), CHAT_SENT_MSGS=[];   /* {room, msg} : remis après un rechargement du salon */
+function chatMine(m){ return CHAT_SENT.has(m.id)||!!(CH.st&&CH.st.a&&m.a===CH.st.a); }
 function chatFootHTML(X){ return `<div class="chat-foot" id="${X.p}Foot"></div>`; }
 
 function chatInit(){
@@ -11865,6 +11874,7 @@ async function chatSend(X){
     inp.value='';
     const moved=X===MC&&r.msg.at>q.at;
     chatLine(X,moved?'Sent. It talks about the score or the result, so people watching a replay see it once they reach the live point.':r.masked?'Sent. Some words were hidden with ***.':'');
+    CHAT_SENT.add(r.msg.id); CHAT_SENT_MSGS.push({room:X.room,msg:r.msg}); if(CHAT_SENT_MSGS.length>50) CHAT_SENT_MSGS.shift();
     chatAppend(X,[r.msg],false); X.last=Math.max(X.last,r.msg.id);
     if(X===CH) lsSet(CHAT_SEEN_KEY,CH.last);
     const log=chatId(X,'Log'); log.scrollTop=log.scrollHeight; }
@@ -11944,6 +11954,9 @@ async function mcLoad(first){
       if(!r.more) break;
       first=false;
     }
+    /* un message envoyé pendant ce rechargement n'est pas dans sa réponse, et le suivi incrémental ne le reprend pas */
+    const own=CHAT_SENT_MSGS.filter(x=>x.room===room&&!MC.nodes.has(x.msg.id)&&!MC.pending.some(p=>p.id===x.msg.id)).map(x=>x.msg);
+    if(own.length) chatAppend(MC,own,false);
     if(!MC.msgs.length) chatEmpty(MC);
   }catch(e){ if(e.status===404){ MC.off=true; chatFoot(MC,true); } }
   finally{ MC.busy=false; }

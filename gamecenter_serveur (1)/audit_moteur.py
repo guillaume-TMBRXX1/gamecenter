@@ -465,16 +465,20 @@ def check_week(A, folder):
         pairs[tuple(sorted((g["home"], g["away"])))] += 1
     # 4 équipes : 36 matchs, 18 par équipe, chaque affiche 6 fois ; étape 6, 8 équipes : 56, 14, 2 (aller-retour)
     nslots = max((g["slot"] for g in reg), default=0)
+    saison = w.get("season")                            # saison de 28 jours : une semaine en est un morceau
     if len(reg) != len(teams) // 2 * nslots or any(per[t] != nslots for t in teams):
         A.add(BLOQUANT, name, None, None, f"calendrier : {len(reg)} matchs, par équipe {dict(per)}")
-    if len(pairs) != len(teams) * (len(teams) - 1) // 2 or len(set(pairs.values())) != 1:
+    if saison:
+        check_saison28(A, name, w, reg)
+    elif len(pairs) != len(teams) * (len(teams) - 1) // 2 or len(set(pairs.values())) != 1:
         A.add(BLOQUANT, name, None, None, f"affiches : {dict(pairs)}")
-    # classement recalculé à partir des résultats
+    # classement recalculé à partir des résultats (saison de 28 jours : ceux de toute la saison jusqu'ici)
     wins = Counter(); ties = Counter()
-    for g in reg:
-        r = g["result"]
-        if r["home"] > r["away"]: wins[g["home"]] += 1
-        elif r["away"] > r["home"]: wins[g["away"]] += 1
+    for g in (w.get("season_results") or [] if saison else reg):
+        r = g if saison else g["result"]
+        hs, as_ = (r["home_score"], r["away_score"]) if saison else (r["home"], r["away"])
+        if hs > as_: wins[g["home"]] += 1
+        elif as_ > hs: wins[g["away"]] += 1
         else: ties[g["home"]] += 1; ties[g["away"]] += 1
     for row in w.get("standings") or []:
         t = row.get("team")
@@ -495,13 +499,33 @@ def check_week(A, folder):
     # étape 6, 24 équipes : les demi-finales sont les finales de conférence entre champions de division
     league = (w.get("week") or {}).get("league")
     order = [r["team"] for r in w.get("standings") or []]
-    if league and semis and order:
+    if league and semis and order and not saison:
         pos = {a: i for i, a in enumerate(order)}
         for conf, divs in league.items():
             champs = {min(ts, key=lambda a: pos.get(a, 99)) for ts in divs.values()}
             if not any({g["home"], g["away"]} == champs for g in semis):
                 A.add(BLOQUANT, name, None, None, f"finale de conférence {conf} : {sorted(champs)} attendus")
     return stats
+
+
+def check_saison28(A, name, w, reg):
+    """Saison de 28 jours (programme/Saison_28_jours_plan.md) : le calendrier de la semaine est celui de
+    moteur/saison28.py pour ses jours, et les résultats de la saison contiennent ceux de la semaine."""
+    from moteur import saison28 as S
+    s = w["season"]
+    league = (w.get("week") or {}).get("league")
+    try:
+        attendu = sorted((g["journee"], g["home"], g["away"], g["kickoff"])
+                         for g in S.matchs_saison_reguliere(league, s["start"], s["number"]) if g["journee"] in s["days"])
+    except (ValueError, KeyError, TypeError) as e:
+        A.add(BLOQUANT, name, None, None, f"saison de 28 jours : calendrier impossible à recalculer ({e})")
+        return
+    if sorted((g.get("journee"), g["home"], g["away"], g["kickoff"]) for g in reg) != attendu:
+        A.add(BLOQUANT, name, None, None, "saison de 28 jours : le calendrier n'est pas celui de moteur/saison28.py")
+    ids = {r["id"] for r in w.get("season_results") or []}
+    manquants = [g["id"] for g in reg if g["id"] not in ids]
+    if manquants:
+        A.add(BLOQUANT, name, None, None, f"saison de 28 jours : résultats de la semaine absents de la saison {manquants[:5]}")
 
 
 def check_fans(A, name, w):

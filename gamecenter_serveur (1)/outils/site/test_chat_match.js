@@ -12,7 +12,7 @@
 // jusqu'au bout ne replie plus ; aucune erreur JS. Lancé par outils/site/tests_navigateur.sh (groupe site).
 let chromium; try{ ({chromium}=require('playwright')); }catch(e){ ({chromium}=require('/opt/node-tools/node_modules/playwright')); }
 const fs=require('fs'), path=require('path'), os=require('os'), {spawn,execFileSync}=require('child_process');
-const ROOT=path.resolve(__dirname,'..','..'), WEEKS=path.join(ROOT,'data','weeks'), WEEK=fs.readdirSync(WEEKS).filter(d=>d.startsWith('week_')).sort().pop();
+const ROOT=path.resolve(__dirname,'..','..'), WEEKS=path.join(ROOT,'data','weeks'), WEEK=fs.readdirSync(WEEKS).filter(d=>d.startsWith('week_')&&require('./semaines').avecFinale(WEEKS,d)).sort().pop();
 const DOC=JSON.parse(fs.readFileSync(path.join(WEEKS,WEEK,'week.json'))), G=DOC.schedule[0];
 const F=JSON.parse(fs.readFileSync(path.join(WEEKS,WEEK,G.feed))), N=F.plays.length;
 const AT=new Date(Date.parse(G.kickoff)+3*3600e3).toISOString();
@@ -23,7 +23,7 @@ const pause=ms=>new Promise(r=>setTimeout(r,ms));
 
 async function server(port,env){
   const data=fs.mkdtempSync(path.join(os.tmpdir(),'gc-chat-match-'));
-  fs.cpSync(WEEKS,path.join(data,'weeks'),{recursive:true});
+  for(const w of fs.readdirSync(WEEKS).filter(w=>w.startsWith('week_')&&require('./semaines').avecFinale(WEEKS,w))) fs.cpSync(path.join(WEEKS,w),path.join(data,'weeks',w),{recursive:true});
   const p=spawn('python3',['-m','uvicorn','serveur:app','--port',String(port)],{cwd:ROOT,stdio:'ignore',
     env:Object.assign({},process.env,{GC_DATA:data,GC_TEST_HOOK:'1',GC_PUSH_LOOP:'0',GC_CHAT:'',GC_ADMIN_KEY:KEY,GC_DEMO_AT:AT},env)});
   for(let i=0;i<240;i++){ try{ const r=await fetch(`http://localhost:${port}/api/time`); if(r.ok){ p.data=data; return p; } }catch(e){} await pause(250); }
@@ -138,7 +138,7 @@ const attendre=async(p,fn,arg,ms=8000)=>{ try{ await p.waitForFunction(fn,arg,{t
     const pr=await ph.$eval('#mChat',e=>{ const r=e.getBoundingClientRect(); return {x:r.left,y:r.top,w:r.width,h:r.height}; });
     check(pr.x>=-1&&pr.y>=-1&&pr.x+pr.w<=391&&pr.y+pr.h<=845,`téléphone : le tiroir tient dans l’écran (${pr.w|0} × ${pr.h|0})`);
     check(pr.h<844*0.6,'téléphone : le tiroir prend une partie du match tourné (le terrain reste visible)');
-    check((await textes(ph)).includes('What a catch on that drive'),'téléphone : messages à la position (action 45)');
+    check(await attendre(ph,()=>[...document.querySelectorAll('#mChatLog .chat-b')].some(e=>e.textContent==='What a catch on that drive'),null,10000),'téléphone : messages à la position (action 45)');   /* chargés : jusqu'à 10 s sur une machine lente */
     errs.push(...ph.errs); await ph.context().close();
 
     /* ---- General : le bouclier anti-spoiler ---- */

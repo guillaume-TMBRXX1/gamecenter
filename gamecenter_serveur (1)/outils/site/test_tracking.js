@@ -13,7 +13,7 @@ const ROOT=path.resolve(__dirname,'..','..'), WEEKS=path.join(ROOT,'data','weeks
 const EXE=process.env.CHROMIUM_PATH||(fs.existsSync('/opt/pw-browsers/chromium')?'/opt/pw-browsers/chromium':undefined);
 let fail=0; const check=(c,msg)=>{ console.log((c?'  ✓ ':'  ✗ ')+msg); if(!c) fail++; };
 
-const DERNIERE=fs.readdirSync(WEEKS).filter(w=>w.startsWith('week_')).sort().pop();
+const DERNIERE=fs.readdirSync(WEEKS).filter(w=>w.startsWith('week_')&&require('./semaines').avecFinale(WEEKS,w)).sort().pop();
 const W=JSON.parse(fs.readFileSync(path.join(WEEKS,DERNIERE,'week.json'),'utf8'));
 const REG=W.schedule.filter(g=>g.phase==='regular').sort((a,b)=>Date.parse(a.kickoff)-Date.parse(b.kickoff));
 const DEMO=new Date(Date.parse(REG[Math.floor(REG.length*0.7)].kickoff)+60e3).toISOString();   /* ≈ jeudi */
@@ -22,7 +22,7 @@ async function server(port,env){
   const data=fs.mkdtempSync(path.join(os.tmpdir(),'gc-tracking-'));
   process.on('exit',()=>{ try{ fs.rmSync(data,{recursive:true,force:true}); }catch(e){} });
   fs.mkdirSync(path.join(data,'weeks'));
-  for(const w of fs.readdirSync(WEEKS).filter(w=>w.startsWith('week_'))) fs.symlinkSync(path.join(WEEKS,w),path.join(data,'weeks',w));
+  for(const w of fs.readdirSync(WEEKS).filter(w=>w.startsWith('week_')&&require('./semaines').avecFinale(WEEKS,w))) fs.symlinkSync(path.join(WEEKS,w),path.join(data,'weeks',w));
   const p=spawn('python3',['-m','uvicorn','serveur:app','--port',String(port)],{cwd:ROOT,
     env:Object.assign({},process.env,{GC_DATA:data,GC_TEST_HOOK:'1',GC_PUSH_LOOP:'0',GC_DEMO_AT:DEMO},env),stdio:'ignore'});
   for(let i=0;i<240;i++){ try{ const r=await fetch(`http://localhost:${port}/api/time`); if(r.ok) return p; }catch(e){} await new Promise(r=>setTimeout(r,250)); }
@@ -33,6 +33,7 @@ const api=async(port,u,body)=>{ const r=await fetch(`http://localhost:${port}/ap
 const ouvrir=async(b,port,opts,tok,name)=>{ const ctx=await b.newContext(Object.assign({viewport:{width:1440,height:1000}},opts||{}));
   const p=await ctx.newPage(); p.errs=[]; p.on('pageerror',e=>p.errs.push(e.message));
   if(tok) await ctx.addInitScript(([t,n])=>localStorage.setItem('gc-player-v1',JSON.stringify({token:t,name:n,account:true})),[tok,name]);
+  p.trk=[]; p.on('response',r=>{ if(r.url().includes('/api/tracking')) p.trk.push(r.status()); }); p.on('requestfailed',r=>{ if(r.url().includes('/api/tracking')) p.trk.push('échec '+((r.failure()||{}).errorText||'')); });
   await p.goto(`http://localhost:${port}/`,{timeout:90000}); await p.waitForFunction(()=>window.__gc&&window.__gc.season,null,{timeout:90000}); return p; };
 const rail=async p=>{ if(await p.$('#viewInsights:not([hidden])')) return;
   const b=await p.$('.rail-btn[data-view="insights"]');
@@ -40,7 +41,11 @@ const rail=async p=>{ if(await p.$('#viewInsights:not([hidden])')) return;
   else await p.evaluate(()=>document.querySelector('.rail-btn[data-view="insights"]').click()); };
 const onglet=async(p,tab)=>{ await rail(p);
   await p.waitForSelector(`#viewInsights [data-ins-tab="${tab}"]`,{timeout:15000}); await p.click(`#viewInsights [data-ins-tab="${tab}"]`);
-  await p.waitForFunction(t=>{ const b=document.querySelector(`#viewInsights [data-ins-tab="${t}"]`); return b&&b.getAttribute('aria-selected')==='true'&&!/Loading…/.test(document.getElementById('viewInsights').textContent); },tab,{timeout:30000}); };
+  try{ await p.waitForFunction(t=>{ const b=document.querySelector(`#viewInsights [data-ins-tab="${t}"]`); return b&&b.getAttribute('aria-selected')==='true'&&!/Loading…/.test(document.getElementById('viewInsights').textContent); },tab,{timeout:30000}); }
+  catch(e){ /* 30/11/2026 : ce que l'écran montrait (délai dépassé sur GitHub seulement) */
+    console.log('    onglet '+tab+' : '+JSON.stringify(await p.evaluate(t=>{ const v=document.getElementById('viewInsights'), b=document.querySelector(`#viewInsights [data-ins-tab="${t}"]`);
+      return {hidden:v&&v.hidden,selected:b&&b.getAttribute('aria-selected'),text:v?v.textContent.replace(/\s+/g,' ').slice(0,300):null}; },tab).catch(()=>null))+' · /api/tracking : '+JSON.stringify(p.trk||[]));
+    throw e; } };
 const shot=async(p,nom,full)=>{ if(SHOTS){ fs.mkdirSync(SHOTS,{recursive:true}); await p.waitForTimeout(900); await p.screenshot({path:path.join(SHOTS,nom),fullPage:!!full}); } };
 const colonne=(p,i)=>p.$$eval('#viewInsights table.trk tbody tr',(rs,i)=>rs.map(r=>r.children[i].textContent.trim()),i);
 

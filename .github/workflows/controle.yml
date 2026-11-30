@@ -27,7 +27,7 @@ jobs:
   python:
     name: Python (tests, audit)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30   # 30/11/2026 : la suite dépasse 15 min depuis la semaine du 23/11 (elle grandit avec les semaines du dépôt)
     defaults:
       run:
         working-directory: "gamecenter_serveur (1)"

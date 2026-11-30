@@ -8,6 +8,7 @@ les records, et sur la dernière semaine de data/weeks : totaux de saison = stat
 """
 import copy
 import glob
+from moteur.tests import semaines as _semaines
 import json
 import os
 import unittest
@@ -15,9 +16,7 @@ import unittest
 from moteur import histoire as H
 
 ICI = os.path.dirname(os.path.abspath(__file__))
-SEMAINES = sorted(glob.glob(os.path.join(ICI, "..", "..", "data", "weeks", "week_*")))
-
-
+SEMAINES = _semaines.filtrer(sorted(glob.glob(os.path.join(ICI, "..", "..", "data", "weeks", "week_*"))))   # semaines avec Grand Final (saison de 28 jours : moteur/tests/semaines.py)
 def joueur(pid, nom, pos):
     return {"id": pid, "name": nom, "pos": pos}
 

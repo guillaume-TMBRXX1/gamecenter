@@ -14,7 +14,7 @@ let fail=0; const check=(c,msg)=>{ console.log((c?'  ✓ ':'  ✗ ')+msg); if(!c
 async function server(){
   const data=fs.mkdtempSync(path.join(os.tmpdir(),'gc-longues-'));
   process.on('exit',()=>{ try{ fs.rmSync(data,{recursive:true,force:true}); }catch(e){} });
-  const w=fs.readdirSync(WEEKS).filter(x=>x.startsWith('week_')).sort().pop();
+  const w=fs.readdirSync(WEEKS).filter(x=>x.startsWith('week_')&&require('./semaines').avecFinale(WEEKS,x)).sort().pop();
   fs.mkdirSync(path.join(data,'weeks')); fs.symlinkSync(path.join(WEEKS,w),path.join(data,'weeks',w));
   const p=spawn('python3',['-m','uvicorn','serveur:app','--port',String(PORT)],{cwd:ROOT,env:Object.assign({},process.env,{GC_DATA:data,GC_TEST_HOOK:'1',GC_PUSH_LOOP:'0'}),stdio:'ignore'});
   for(let i=0;i<240;i++){ try{ const r=await fetch(`http://localhost:${PORT}/api/time`); if(r.ok) return p; }catch(e){} await new Promise(r=>setTimeout(r,250)); }

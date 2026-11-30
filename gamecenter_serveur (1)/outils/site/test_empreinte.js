@@ -13,7 +13,7 @@ const EXE=process.env.CHROMIUM_PATH||(fs.existsSync('/opt/pw-browsers/chromium')
 let fail=0; const check=(c,msg)=>{ console.log((c?'  ✓ ':'  ✗ ')+msg); if(!c) fail++; };
 const CAP=process.env.GC_CAPTURES||''; const cap=async(p,n,el)=>{ if(!CAP) return; if(el){ for(let i=0;i<4;i++){ await p.waitForTimeout(300); if(await p.locator(el).first().screenshot({path:path.join(CAP,n+'.png'),timeout:4000}).then(()=>true).catch(()=>false)) break; } } else await p.screenshot({path:path.join(CAP,n+'.png')}); };
 
-const DERNIERE=fs.readdirSync(WEEKS).filter(w=>w.startsWith('week_')).sort().pop();
+const DERNIERE=fs.readdirSync(WEEKS).filter(w=>w.startsWith('week_')&&require('./semaines').avecFinale(WEEKS,w)).sort().pop();
 const W=JSON.parse(fs.readFileSync(path.join(WEEKS,DERNIERE,'week.json'),'utf8'));
 const REG=W.schedule.filter(g=>g.phase==='regular').sort((a,b)=>Date.parse(a.kickoff)-Date.parse(b.kickoff));
 const LIVE=REG[Math.floor(REG.length*0.55)], T0=Date.parse(LIVE.kickoff)+60e3;
@@ -23,7 +23,7 @@ async function server(port,env){
   const data=fs.mkdtempSync(path.join(os.tmpdir(),'gc-fp-'));
   process.on('exit',()=>{ try{ fs.rmSync(data,{recursive:true,force:true}); }catch(e){} });
   fs.mkdirSync(path.join(data,'weeks'));
-  for(const w of fs.readdirSync(WEEKS).filter(w=>w.startsWith('week_'))) fs.symlinkSync(path.join(WEEKS,w),path.join(data,'weeks',w));
+  for(const w of fs.readdirSync(WEEKS).filter(w=>w.startsWith('week_')&&require('./semaines').avecFinale(WEEKS,w))) fs.symlinkSync(path.join(WEEKS,w),path.join(data,'weeks',w));
   const p=spawn('python3',['-m','uvicorn','serveur:app','--port',String(port)],{cwd:ROOT,
     env:Object.assign({},process.env,{GC_DATA:data,GC_TEST_HOOK:'1',GC_PUSH_LOOP:'0',GC_DEMO_AT:new Date(T0).toISOString()},env),stdio:'ignore'});
   for(let i=0;i<240;i++){ try{ if((await fetch(`http://localhost:${port}/api/time`)).ok) return p; }catch(e){} await new Promise(r=>setTimeout(r,250)); }

@@ -19,7 +19,7 @@ const pause=ms=>new Promise(r=>setTimeout(r,ms));
 
 async function server(port,env){
   const data=fs.mkdtempSync(path.join(os.tmpdir(),'gc-chat-'));
-  fs.cpSync(WEEKS,path.join(data,'weeks'),{recursive:true});
+  for(const w of fs.readdirSync(WEEKS).filter(w=>w.startsWith('week_')&&require('./semaines').avecFinale(WEEKS,w))) fs.cpSync(path.join(WEEKS,w),path.join(data,'weeks',w),{recursive:true});
   const p=spawn('python3',['-m','uvicorn','serveur:app','--port',String(port)],{cwd:ROOT,stdio:'ignore',
     env:Object.assign({},process.env,{GC_DATA:data,GC_TEST_HOOK:'1',GC_PUSH_LOOP:'0',GC_CHAT:'',GC_ADMIN_KEY:KEY},env)});
   for(let i=0;i<240;i++){ try{ const r=await fetch(`http://localhost:${port}/api/time`); if(r.ok){ p.data=data; return p; } }catch(e){} await pause(250); }
@@ -57,7 +57,7 @@ const ouvrirChat=async p=>{ await p.click('.rail-btn[data-chat]'); await p.waitF
     const A=(await api(ON,'/account/register',{pseudo:'Fan Alpha',password:'motdepasse1'})).json;
     const B=(await api(ON,'/account/register',{pseudo:'Fan Bravo',password:'motdepasse2'})).json;
     vieillir(on.data);
-    await api(ON,'/account/team',{token:A.token,team:Object.keys(JSON.parse(fs.readFileSync(path.join(WEEKS,fs.readdirSync(WEEKS).sort().pop(),'week.json'))).teams)[0]});
+    await api(ON,'/account/team',{token:A.token,team:Object.keys(JSON.parse(fs.readFileSync(path.join(WEEKS,fs.readdirSync(WEEKS).filter(w=>w.startsWith('week_')&&require('./semaines').avecFinale(WEEKS,w)).sort().pop(),'week.json'))).teams)[0]});
     const adm=await api(ON,'/admin/chat',{key:KEY,action:'post',room:'general',body:'Welcome to the Snapline chat!'});
     check(adm.status===200,'message de l’équipe publié (API d’administration)');
 
@@ -146,7 +146,7 @@ const ouvrirChat=async p=>{ await p.click('.rail-btn[data-chat]'); await p.waitF
     errs.push(...ad.errs);
 
     /* ouvrir un match ferme le panneau */
-    const F=JSON.parse(fs.readFileSync(path.join(WEEKS,fs.readdirSync(WEEKS).sort().pop(),'games',fs.readdirSync(path.join(WEEKS,fs.readdirSync(WEEKS).sort().pop(),'games')).sort()[0])));
+    const F=JSON.parse(fs.readFileSync(path.join(WEEKS,fs.readdirSync(WEEKS).filter(w=>w.startsWith('week_')&&require('./semaines').avecFinale(WEEKS,w)).sort().pop(),'games',fs.readdirSync(path.join(WEEKS,fs.readdirSync(WEEKS).filter(w=>w.startsWith('week_')&&require('./semaines').avecFinale(WEEKS,w)).sort().pop(),'games')).sort()[0])));
     await pa.evaluate(F=>window.__gc.openReplayFeed(F),F); await pause(500);
     check(await pa.$eval('#chatPanel',e=>!e.classList.contains('open'))&&await pa.$('#modal:not([hidden])')!==null,'ouvrir un match ferme le panneau');
     errs.push(...g.errs,...pa.errs,...pb.errs);

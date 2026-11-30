@@ -9,6 +9,7 @@ de la semaine (solde ; qui n'a pas parié vient après, sans rang) et de la sais
 """
 import asyncio
 import glob
+from moteur.tests import semaines as _semaines
 import json
 import os
 import sys
@@ -19,8 +20,7 @@ import uuid
 
 ICI = os.path.dirname(os.path.abspath(__file__))
 RACINE = os.path.normpath(os.path.join(ICI, "..", ".."))
-SEMAINES = sorted(glob.glob(os.path.join(RACINE, "data", "weeks", "week_*")))
-
+SEMAINES = _semaines.filtrer(sorted(glob.glob(os.path.join(RACINE, "data", "weeks", "week_*"))))   # semaines avec Grand Final (saison de 28 jours : moteur/tests/semaines.py)
 try:                                    # le serveur (fastapi) n'est pas installé partout : tests sautés
     os.environ.setdefault("GC_DATA", tempfile.mkdtemp(prefix="gc-ligues-"))
     os.environ.setdefault("GC_PUSH_LOOP", "0")
