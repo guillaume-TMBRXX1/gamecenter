@@ -89,6 +89,58 @@ class SemaineSansPlayoffs(unittest.TestCase):
             serveur._assign_opens()
 
 
+class DeuxSemainesDeSaison(unittest.TestCase):
+    """Le match de 02:00 du jeudi soir (jour 7) se joue le vendredi : la semaine dure jusqu'à sa fin, la suivante ouvre
+    30 min après lui (et pas le vendredi 00:00, ce qui l'aurait fait disparaître)."""
+    @classmethod
+    def setUpClass(cls):
+        src = ts.SEMAINES[-1]
+        cls.tmp = tempfile.mkdtemp(prefix="gc-s28b-")
+        with open(os.path.join(src, "week.json"), encoding="utf-8") as fh:
+            base = json.load(fh)
+        cls.ws = []
+        for k, debut in ((1, "2026-12-04"), (2, "2026-12-11")):
+            dst = os.path.join(cls.tmp, f"week_{debut}")
+            os.mkdir(dst)
+            os.symlink(os.path.join(src, "games"), os.path.join(dst, "games"))
+            d = json.loads(json.dumps(base))
+            reg = [g for g in d["schedule"] if g["phase"] == "regular" and g["slot"] == 1][:3]
+            jours = ["2026-12-10T20:00:00+01:00", "2026-12-10T21:00:00+01:00", "2026-12-11T02:00:00+01:00"] if k == 1 else \
+                    ["2026-12-11T11:00:00+01:00", "2026-12-11T12:00:00+01:00", "2026-12-11T13:00:00+01:00"]
+            for g, ko in zip(reg, jours):
+                g["kickoff"] = ko
+            d["schedule"] = reg
+            d["week"]["start"] = debut
+            d["standings_by_slot"] = d["standings_by_slot"][:1]
+            d["futures"] = d["futures"][:2]
+            d["champion"] = d["runner_up"] = d["seeds"] = None
+            d["season"] = {"number": 1, "start": "2026-12-04", "week": k, "days": list(range(7 * k - 6, 7 * k + 1))}
+            with open(os.path.join(dst, "week.json"), "w", encoding="utf-8") as fh:
+                json.dump(d, fh)
+            cls.ws.append(serveur.Week(dst))
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def test_fin_et_ouverture(self):
+        a, b = self.ws
+        self.assertGreater(a.last["end"], b.monday)                  # le match de 02:00 finit après le vendredi 00:00
+        self.assertGreaterEqual(a.reset, a.last["end"])
+        sauve = dict(serveur._WEEKS)
+        try:
+            serveur._WEEKS.clear()
+            serveur._WEEKS.update({"a": a, "b": b})
+            serveur._assign_opens()
+            self.assertEqual(b.open, a.last["end"] + serveur.OPEN_AFTER_FINAL_MIN * 60_000)
+            self.assertIs(serveur.current_week(a.last["ko"] + 60_000), a)  # pendant le match de 02:00 : la semaine 1
+            self.assertIs(serveur.current_week(b.open + 1000), b)
+        finally:
+            serveur._WEEKS.clear()
+            serveur._WEEKS.update(sauve)
+            serveur._assign_opens()
+
+
 class Generateur(unittest.TestCase):
     def test_passage_au_vendredi(self):
         import generer_semaine as G

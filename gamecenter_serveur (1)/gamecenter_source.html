@@ -7647,6 +7647,13 @@ const SCHED_BY={}; SCHED.forEach(g=>SCHED_BY[g.id]=g);
 const NSLOTS=Math.max(0,...SCHED.filter(g=>g.phase==='regular').map(g=>g.slot)); /* 18 créneaux à 4 équipes, 14 à 8 (étape 6) */
 const LOCK=SEASON?Date.parse(SW.week.standings_locked_at):0;
 const W_FIRST=SEASON?Math.min(...SCHED.map(g=>g.ko)):0, W_END=SEASON?Math.max(...SCHED.map(g=>isFinite(g.end)?g.end:g.ko+95*60e3)):0;
+/* Saison de 28 jours (README sections 137-138) : « Season 1 · Week 2 », une semaine du vendredi au jeudi (le match de
+   02:00 du jeudi soir se joue le vendredi : la semaine affichée s'arrête au jeudi), verrou du mardi 23:30 */
+const S28=SW&&SW.season||null, WK_DAY=S28?'Friday':'Monday';
+const wkName=()=>S28?`Season ${S28.number} · Week ${S28.week}`:'Week '+SW.week.index;
+const W_SHOW_END=S28?Date.parse(SW.week.start+'T12:00:00Z')+6*864e5:W_END;
+const LOCK_DAY=SEASON?new Intl.DateTimeFormat('en-GB',{weekday:'long',timeZone:'Europe/Brussels'}).format(new Date(LOCK)):'Friday';
+const matchday=slot=>S28?(S28.days[0]-1+slot):slot;
 const CLOCK={demo:false,base:0,at:0};
 function nowMs(){ if(SERVER) return Date.now()+SRV_OFF; return CLOCK.demo ? CLOCK.base+(Date.now()-CLOCK.at) : Date.now(); }
 const fmtT=new Intl.DateTimeFormat('en-GB',{timeZone:TZ,hour:'2-digit',minute:'2-digit'});
@@ -7655,7 +7662,7 @@ const fmtDay=new Intl.DateTimeFormat('en-GB',{timeZone:TZ,weekday:'long',day:'nu
 const dayKey=ms=>fmtDay.format(new Date(ms));                  /* the day in Brussels (21/10 : today's results only) */
 const isToday=(g,t)=>dayKey(g.ko)===dayKey(t);
 const tStr=ms=>fmtT.format(new Date(ms)), dStr=ms=>fmtD.format(new Date(ms));
-const wRange=()=>{ const f=o=>new Intl.DateTimeFormat('en-GB',Object.assign({timeZone:TZ},o)); const a=f({day:'numeric'}).format(new Date(W_FIRST)), b=f({day:'numeric',month:'short'}).format(new Date(W_END)); return a+'–'+b; };
+const wRange=()=>{ const f=o=>new Intl.DateTimeFormat('en-GB',Object.assign({timeZone:TZ},o)); const a=f({day:'numeric'}).format(new Date(W_FIRST)), b=f({day:'numeric',month:'short'}).format(new Date(W_SHOW_END)); return a+'–'+b; };
 const STYLE_EN={CTX:['Balanced, adaptive, versatile','intelligence, instinct, adaptation'],VEC:['Offensive, aggressive, pass-first','precision, calculation, risk-taking'],AEG:['Defensive, methodical, controlled','protection, anticipation, discipline'],MNL:['Physical, run-first, power','brute force, efficiency, dominance'],AXM:['Precise, efficient, technical (West Coast)','execution, timing, efficiency'],GLT:['Aggressive, disruptive, unpredictable (blitz)','pressure, chaos, takeaways'],CPH:['Dynamic, elusive, deceptive (option)','mobility, reads, deception'],NVA:['Explosive, vertical, high-risk (big play)','explosiveness, arm talent, shot plays'],PLS:['Tempo, no-huddle, relentless rhythm','speed, rhythm, wearing the defense down'],ONX:['Opportunistic ball-hawk defense','instinct, reading the QB, takeaways'],FRG:['Physical, dominant in the trenches','line play, power, pocket control'],MRD:['Strategic, territorial, patient','field position, special teams, discipline'],APX:['Clinical red-zone finishers','finishing, compressed space, situational calls'],LTC:['Modern spread and RPO','spacing, numbers, make every defender choose'],ZPH:['Air raid, passing volume','vision, distribution, insistence'],BST:['Lockdown coverage defense','secondary, discipline, deny the first option'],GRZ:['Run-erasing defense, balanced offense','gap discipline, tackling, pursuit'],MRG:['Play-action and misdirection','fakes, motion, manipulating the defense'],GMB:['Bold fourth-down decision makers','calculated risk, situations, momentum'],PRM:['Positionless, matchup hunters','versatility, motion, pre-snap reads'],SPK:['Young, fast and rising','potential, speed, daring'],CTD:['Veteran, poised, mistake-free','experience, reading, composure'],TDL:['Wide zone and bootleg','outside zone, movement play-action, rhythm'],CMT:['Special teams and speed','returns, coverage, long field goals']};
 const tStyle=T=>(STYLE_EN[T.abbr]||[T.style])[0], tIdent=T=>(STYLE_EN[T.abbr]||[0,T.identity])[1];
 const PHASE={regular:'Regular season',semifinal:(SW&&SW.week&&SW.week.league)?'Conference final':'Semi-final',ai_bowl:'Grand Final'};
@@ -7868,7 +7875,7 @@ function seasonTileMeta(g){
 function seasonNextTile(t){
   if(!NEXT_GAMES.length){
     const fin=SCHED.find(g=>g.phase==='ai_bowl'); const done=!!fin&&gStatus(fin,t)==='final';
-    return `<article class="tile next"><div class="next-top"><span class="label">${done?'Grand Final champion':'Week complete'}</span><div class="countdown sm">${done?esc(TEAMS[SW.champion].name):'—'}</div><span class="next-sub">Week ${SW.week.index} · ${esc(dStr(W_FIRST))} → ${esc(dStr(W_END))}</span></div>
+    return `<article class="tile next"><div class="next-top"><span class="label">${done?'Grand Final champion':'Week complete'}</span><div class="countdown sm">${done?esc(TEAMS[SW.champion].name):'—'}</div><span class="next-sub">${wkName()} · ${esc(dStr(W_FIRST))} → ${esc(dStr(W_SHOW_END))}</span></div>
       <div class="next-body"><p class="np-note">${SW.season?'The next week starts Friday at 11:00 with a fresh export from the engine.':'The next week starts Monday at 10:00 with a fresh export from the engine.'}</p><button class="ghost" type="button" data-view-go="standings">Final standings</button></div></article>`;
   }
   const s0=NEXT_GAMES[0];
@@ -8123,7 +8130,7 @@ function renderSeasonCards(t){
       <div class="n r">${r.w}-${r.l}-${r.t}</div>
       <div class="n r c-diff ${r.diff>=0?'pos-d':'neg-d'}">${r.diff>=0?'+':MINUS}${Math.abs(r.diff)}</div>
       <div class="r">${formDots(r.last5)}</div>`; }).join('');
-  document.getElementById('rankNote').textContent = S.slot ? `After ${S.slot} of ${NSLOTS} rounds · updated when all games of a round are final` : 'The table fills in after the first round (Monday morning)';
+  document.getElementById('rankNote').textContent = S28 ? (S.slot ? `After matchday ${matchday(S.slot)} of 17 · updated when all games of a matchday are final` : 'The table fills in after the first matchday of the week.') : (S.slot ? `After ${S.slot} of ${NSLOTS} rounds · updated when all games of a round are final` : 'The table fills in after the first round (Monday morning)');
   document.getElementById('agentsTitle').textContent='Season leaders';
   document.getElementById('agentsLabel').textContent='This week';
   const cats=[['QB','pass','y','pass yds'],['RB','rush','y','rush yds'],['WR','rec','y','rec yds'],['LB','def','tk','tackles'],['EDGE','def','sk','sacks']];
@@ -8372,7 +8379,7 @@ function renderRanking(t){
     <th scope="row"><span class="badge">${esc(TEAMS[p.team]?TEAMS[p.team].abbr:p.team)}</span>${esc(p.name)}</th><td>${p.gp.size}</td>${cols.map(([,f,k])=>`<td class="${k?'lead':''}">${f(p)}</td>`).join('')}</tr>`;
   const rows=ranked.map((p,i)=>row(p,i)).join('')+rest.map(p=>row(p,-1)).join('');
   const nG=SCHED.length;
-  el.innerHTML=`<div class="view-head"><h2>Ranking</h2><p class="eyebrow">Week ${SW.week.index} only · players ranked position by position · updated as each game ends (${A.finals} of ${nG} games final) · all weeks together are in History › Records</p>
+  el.innerHTML=`<div class="view-head"><h2>Ranking</h2><p class="eyebrow">${wkName()} only · players ranked position by position · updated as each game ends (${A.finals} of ${nG} games final) · all weeks together are in History › Records</p>
     <div class="seg rk-pos" role="tablist" aria-label="Position">${RK_POS.map(k=>`<button type="button" role="tab" data-rkpos="${k}" aria-selected="${pos===k}" title="${esc(POS_NAME[k]||k)}">${k}</button>`).join('')}</div></div>
     <div class="card"><div class="card-h"><h3>${esc(POS_NAME[pos]||pos)}s · ${esc(c[2])}</h3></div>
     ${rows?`<div class="st-scroll"><table class="tst stand rk-t"><thead><tr><th scope="col">#</th><th scope="col" class="tl">Player</th><th scope="col" title="Games played">G</th>${cols.map(([l,,k])=>`<th scope="col"${k?' class="lead"':''}>${l}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
@@ -8459,7 +8466,7 @@ function renderSchedule(t){
       return bet?`<div class="sch-game${opn?' open':''}" data-g="${g.id}" style="--ta:var(--t-${g.away.toLowerCase()});--th:var(--t-${g.home.toLowerCase()})">${row}${schMarketsHTML(g,t).replace('class="sch-drop"',opn?'class="sch-drop"':'class="sch-drop" inert')}</div>`:row; }).join('')}</details>`; }).join('');
   const key='sch|'+SCH_FILTER+'|'+SCH_TEAM+'|'+SCH_BET+'|'+JSON.stringify(SCH_OPEN)+'|'+SCHED.map(g=>gStatus(g,t)[0]).join('')+'|'+Math.floor(t/60000)+'|'+slip.picks.map(p=>p.key).join(',')+'|'+(t>=WEEK_OPEN)+'|'+pushSig();
   if(el._k===key) return; el._k=key;
-  el.innerHTML=`<div class="view-head"><h2>Schedule</h2><p class="eyebrow">Week ${SW.week.index} · all times Brussels · ${SW.season?'a game every hour, 11:00–20:00, then the featured games at 21:00 and 02:00':'a kickoff every 30 min, 10:00–22:00, Monday to Friday · playoffs Saturday and Sunday'}</p>
+  el.innerHTML=`<div class="view-head"><h2>Schedule</h2><p class="eyebrow">${wkName()} · all times Brussels · ${SW.season?'a game every hour, 11:00–20:00, then the featured games at 21:00 and 02:00':'a kickoff every 30 min, 10:00–22:00, Monday to Friday · playoffs Saturday and Sunday'}</p>
     <div class="seg" role="tablist" aria-label="Schedule filter">${[['all','All games'],['upcoming','Upcoming'],['results','Results']].map(([k,l])=>`<button type="button" role="tab" data-schf="${k}" aria-selected="${SCH_FILTER===k}">${l}</button>`).join('')}</div>
     ${SCH_PLUS?`<div class="sch-teams" role="group" aria-label="Filter by team"><button type="button" data-schteam="" aria-pressed="${!SCH_TEAM}">All teams</button>${Object.keys(SW.teams).sort().map(a=>`<button type="button" data-schteam="${a}" data-tm="${a}" aria-pressed="${SCH_TEAM===a}" title="${esc(TEAMS[a].name)}">${a}</button>`).join('')}</div>`:''}</div>
     <div class="card sch">${rows||`<p class="st-none">${SCH_TEAM?`No ${SCH_FILTER==='results'?'result':SCH_FILTER==='upcoming'?'upcoming game':'game'} for ${esc(TEAMS[SCH_TEAM].name)} here.`:'Nothing here yet.'}</p>`}</div>`;
@@ -8474,7 +8481,7 @@ function renderStandings(t){
     <td>${r.home}</td><td>${r.away}</td><td>${r.streak||'—'}</td><td>${formDots(r.last5)}</td><td class="tbk">${r.tiebreak?({h2h:'head-to-head',diff:'point diff',pf:'points for',tirage:'draw'}[r.tiebreak]||r.tiebreak):''}</td></tr>`; };
   const tb=S.table.map(row).join('');
   const thead=`<thead><tr><th>#</th><th scope="col">Team</th><th>W</th><th>L</th><th>T</th><th>Pct</th><th>PF</th><th>PA</th><th>Diff</th><th>Home</th><th>Away</th><th>Strk</th><th>Last 5</th><th>Tiebreak</th></tr></thead>`;
-  const divTables=LG?Object.entries(LG).map(([c,ds])=>`<div class="card st-conf"><div class="card-h"><h2>${esc(c)} Conference</h2><span class="label">Division winners reach the conference final</span></div>
+  const divTables=LG?Object.entries(LG).map(([c,ds])=>`<div class="card st-conf"><div class="card-h"><h2>${esc(c)} Conference</h2><span class="label">${S28?'Division winners and the next 4 best records reach the quarter-finals':'Division winners reach the conference final'}</span></div>
     ${Object.entries(ds).map(([d,ts])=>`<h3 class="st-div">${esc(d)} Division</h3><div class="st-scroll"><table class="tst stand">${thead}<tbody>${S.table.filter(r=>ts.includes(r.team)).map(row).join('')}</tbody></table></div>`).join('')}</div>`).join(''):'';
   const po=SCHED.filter(g=>g.phase!=='regular');
   const bx=g=>{ const st=gStatus(g,t), sc=scoreAt(g,t), rv=revealed(g,t);
@@ -8482,7 +8489,7 @@ function renderStandings(t){
     return `<div class="bk-g"><div class="bk-h"><span class="label">${esc(PHASE[g.phase])}</span><span class="bk-when">${esc(dStr(g.ko))} ${esc(tStr(g.ko))}</span></div>${line('away')}${line('home')}
       ${st!=='upcoming'?`<button class="link" type="button" data-sched="${g.id}">${st==='live'?'Watch live →':'Replay →'}</button>`:''}</div>`; };
   const mk=(m,lab)=>`<tr><th scope="row">${lab}</th>${Object.keys(SW.teams).map(a=>`<td>${futOdd(m,a,t)}</td>`).join('')}</tr>`;
-  el.innerHTML=`<div class="view-head"><h2>Standings</h2><p class="eyebrow">${locked?'<b>Locked</b> · final regular-season table · seeds set for the playoffs':`After ${S.slot} of ${NSLOTS} rounds${SW.season?'':' · locks Friday 23:30'}`}</p></div>
+  el.innerHTML=`<div class="view-head"><h2>Standings</h2><p class="eyebrow">${locked?'<b>Locked</b> · final regular-season table · seeds set for the playoffs':`${S28?`After matchday ${matchday(S.slot)} of 17`:`After ${S.slot} of ${NSLOTS} rounds · locks Friday 23:30`}`}</p></div>
     ${divTables}<div class="card">${LG?'<div class="card-h"><h2>League</h2><span class="label"># = league rank</span></div>':''}<div class="st-scroll"><table class="tst stand">${thead}<tbody>${tb}</tbody></table></div>
     <p class="np-note">Tiebreakers: win percentage (ties count half) → head-to-head among tied teams → point differential → points scored → draw.</p></div>
     ${!po.length?'':`<div class="st-two"><div class="card"><div class="card-h"><h2>Playoffs</h2><span class="label">${locked?'Seeds set':'Seeds after the lock'}</span></div><div class="bracket">${bx(po[0])}${bx(po[1])}${bx(po[2])}</div></div>
@@ -8707,7 +8714,7 @@ function foNextHTML(fav,t){
   if(q&&FO.open){ const end=Date.parse(FO.closes_at), mine=FO.my_vote;
     h+=`<div class="fo-newq"><span class="fo-eyebrow">New fan vote · for week ${q.index}</span><div class="fo-nq"><h3>${esc((FO_INFO[q.lever]||{}).short||q.question||'')}</h3><button type="button" class="chip-btn" data-foview="vote">${mine?'Change':'Vote'}</button></div>
       <p class="fo-foot">${mine?`You voted <b>${esc(foLabel(q.lever,mine))}</b> · `:''}Closes ${esc(foClose(end,true))}</p></div>`; }
-  else h+=`<div class="fo-newq"><span class="fo-eyebrow">Next fan vote</span><p class="fo-foot">The next question opens on Monday, for the week after.</p></div>`;
+  else h+=`<div class="fo-newq"><span class="fo-eyebrow">Next fan vote</span><p class="fo-foot">The next question opens on ${WK_DAY}, for the week after.</p></div>`;
   return `<div class="card fo-nextc">${h}</div>`;
 }
 function foRevealHTML(R,fav,t){
@@ -8721,7 +8728,7 @@ function foReasonText(why,F){
   const fav=F&&F.team, T=fav&&SW.teams[fav]?SW.teams[fav].name:fav;
   return {account_required:'Create an account (Settings) to vote for your team.',no_team:'Pick your team first.',
     unknown_team:`${T||'Your team'} is not in this week's question.`,
-    team_changed:`You picked ${T} this week: your vote counts from Monday.`}[why]||'';
+    team_changed:`You picked ${T} this week: your vote counts from ${WK_DAY}.`}[why]||'';
 }
 /* ----- the vote (screen validated on the iPad) ----- */
 function foQuestionHTML(F,fav,t){
@@ -8749,9 +8756,9 @@ function foHowHTML(fav,q){
   const T=SW.teams[fav]||{name:fav}, n=q?q.index:SW.week.index+1;
   return `<div class="card fo-how"><span class="fo-kick">How it works</span><ol>
     <li><i>1</i><span>${esc(T.name)} fans vote during the week.</span></li>
-    <li><i>2</i><span>Friday 23:30, the vote closes with the standings.</span></li>
-    <li><i>3</i><span>Monday, week ${n} starts with the fans’ plan. The odds already include it.</span></li></ol>
-    <p class="fo-foot">One question a week, the same for every franchise. Fewer than 5 votes or a tie at the top: the coordinator keeps his plan. Switching teams removes your vote until Monday.</p></div>`;
+    <li><i>2</i><span>${LOCK_DAY} 23:30, the vote closes${S28?'':' with the standings'}.</span></li>
+    <li><i>3</i><span>${WK_DAY}, week ${n} starts with the fans’ plan. The odds already include it.</span></li></ol>
+    <p class="fo-foot">One question a week, the same for every franchise. Fewer than 5 votes or a tie at the top: the coordinator keeps his plan. Switching teams removes your vote until ${WK_DAY}.</p></div>`;
 }
 function foInForceHTML(F,fav){
   const a=F&&F.in_force; if(!a) return '';
@@ -8782,7 +8789,7 @@ function renderFrontOffice(fav,t){
   if(v==='vote'&&!FO.question) v='none';
   if(v==='reveal') return `<div class="fo-wrap" data-foscreen="reveal">${foRevealHTML(FO_R,fav,t)}</div>`;
   if(v==='vote') return `<div class="fo-wrap" data-foscreen="vote">${foVoteViewHTML(FO,fav,t)}</div>`;
-  return `<div class="fo-wrap" data-foscreen="none"><div class="fo-grid"><div class="fo-col"><div class="card fo-main"><p class="st-empty"><b>No fans’ vote this week</b>The next question opens on Monday, for the week after.</p></div></div><div class="fo-col fo-aside">${foHowHTML(fav,null)}${foInForceHTML(FO,fav)}</div></div></div>`;
+  return `<div class="fo-wrap" data-foscreen="none"><div class="fo-grid"><div class="fo-col"><div class="card fo-main"><p class="st-empty"><b>No fans’ vote this week</b>The next question opens on ${WK_DAY}, for the week after.</p></div></div><div class="fo-col fo-aside">${foHowHTML(fav,null)}${foInForceHTML(FO,fav)}</div></div></div>`;
 }
 /* My team › Overview: a nudge while the vote is open and this account has not voted */
 function foTeaserHTML(){
@@ -8834,7 +8841,7 @@ let DR=null, DR_AT=0, DR_LOAD=false, DR_SEL={}, DR_MSG={}, DR_BUSY=false;
 const DR_POS={QB:'quarterback',RB:'running back',WR:'wide receiver',TE:'tight end',LT:'left tackle',LG:'left guard',C:'center',
   RG:'right guard',RT:'right tackle',DT:'defensive tackle',EDGE:'edge rusher',LB:'linebacker',CB:'cornerback',S:'safety',K:'kicker',P:'punter'};
 const DR_GROW={slow:'Steady',normal:'Normal',fast:'Fast',star:'Star'};
-const DR_TXT={pret:'Close to a starter from Monday. Little room to grow.',potentiel:'Raw at first. Could be a star within 6 to 8 weeks.',
+const DR_TXT={pret:'Close to a starter from '+WK_DAY+'. Little room to grow.',potentiel:'Raw at first. Could be a star within 6 to 8 weeks.',
   intelligence:'Reads the play before the snap. Less athletic.'};
 const DR_SHORT={pret:'Close to his level from day one',potentiel:'Raw at first, could become a star',intelligence:'Reads the play before the snap'};
 const DR_GAIN={pret:3.2,potentiel:7.5,intelligence:4.3};       /* measured OVR gain over 6 weeks (README section 113) */
@@ -8866,7 +8873,7 @@ function drRetiredHTML(a,fav,done){
     <p class="dr-sub">${esc(a.pos)} · ${a.age} years</p>
     <div class="dr-nums"><div><span>OVR</span><b>${a.ovr}</b></div>${a.seasons?`<div><span>With the ${esc(T.name)}</span><b>${a.seasons} season${a.seasons===1?'':'s'}</b></div>`:''}</div>
     ${drBars(a.ratings,a.iq)}
-    ${done?'':`<p class="dr-note">Retires at the end of this week. His successor takes his spot on the roster on Monday.</p>`}</div>`;
+    ${done?'':`<p class="dr-note">Retires at the end of this week. His successor takes his spot on the roster on ${WK_DAY}.</p>`}</div>`;
 }
 function drLockedHTML(p,i){
   return `<div class="card dr-card dr-lock" data-profile="${esc(p.profile)}"><span class="fo-kick">Prospect ${i+1}</span>
@@ -8888,7 +8895,7 @@ function drResultHTML(a,mine,inForce){
   return `<div class="card fo-res dr-res" data-dr="result"><div class="fo-top"><span class="fo-kick">Draft · ${r.votes} vote${r.votes===1?'':'s'}</span>${mine?'<span class="fo-yours">✓ Your pick</span>':''}</div>
     <h3 class="fo-win">${esc((names[win]||{}).name||'')}</h3>
     <div class="fo-bars">${rows.map(({p,v})=>`<div class="fo-bar dr${p.profile===win?' win':''}"><span class="fo-bl">${esc(drLast(p.name))}</span><span class="fo-bt"><i style="width:${v}%"></i></span><b>${v}&nbsp;%</b></div>`).join('')}</div>
-    <p class="fo-foot">${inForce?`Joins the roster today in ${esc(a.retired)}’s spot.`:`Joins the roster on Monday in ${esc(a.retired)}’s spot.`}${why?` <span>${esc(why)}</span>`:''}</p></div>`;
+    <p class="fo-foot">${inForce?`Joins the roster today in ${esc(a.retired)}’s spot.`:`Joins the roster on ${WK_DAY} in ${esc(a.retired)}’s spot.`}${why?` <span>${esc(why)}</span>`:''}</p></div>`;
 }
 function drBlockHTML(a,fav,t){
   const ph=DR.phase, mine=(DR.my_picks||{})[a.id]||null, can=ph==='open'&&!DR.reason;
@@ -8906,7 +8913,7 @@ function drCountHTML(ms){
   return `<div class="dr-count" role="timer" aria-label="Opens in ${d} days ${h} hours ${mm} minutes"><div><b>${z(d)}</b><span>Day${d===1?'':'s'}</span></div><div><b>${z(h)}</b><span>Hours</span></div><div><b>${z(mm)}</b><span>Min</span></div></div>`;
 }
 function drRemindBtn(){
-  return `<button type="button" class="dr-remind" data-drremind aria-pressed="${!!DR.reminder}"${PUSH.busy?' disabled':''}>${ICON.bell} ${DR.reminder?'Reminder set · Friday 12:00':'Remind me when it opens'}</button>`;
+  return `<button type="button" class="dr-remind" data-drremind aria-pressed="${!!DR.reminder}"${PUSH.busy?' disabled':''}>${ICON.bell} ${DR.reminder?`Reminder set · ${LOCK_DAY} 12:00`:'Remind me when it opens'}</button>`;
 }
 function drNames(ds){ const n=ds.map(a=>a.retired); return n.length===1?n[0]:n.slice(0,-1).join(', ')+' and '+n[n.length-1]; }
 function renderDraft(fav,t){
@@ -9262,7 +9269,7 @@ function seasonRefresh(force){
     else g.speed = lag>=1 ? Math.min(2.5,1+0.3*lag) : 1; }   /* appareil lent (images à < 10 / s) : rattrape plus fort */
   const live=SCHED.filter(g=>gStatus(g,t)==='live').length, upc=SCHED.filter(g=>gStatus(g,t)==='upcoming').length, fin=SCHED.filter(g=>gStatus(g,t)==='final'&&isToday(g,t)).length;   /* Results : today */
   const cnt=document.querySelectorAll('.live-head .seg .cnt'); if(cnt.length===3){ setTxt(cnt[0],String(live)); setTxt(cnt[1],String(upc)); setTxt(cnt[2],String(fin)); }
-  setHTML(document.getElementById('eyebrow'),`<b>Week ${SW.week.index}</b> · ${esc(dStr(W_FIRST))} → ${esc(dStr(W_END))} · ${live?`${live} game${live>1?'s':''} live`:'no game live right now'} · every game played by the engine`);
+  setHTML(document.getElementById('eyebrow'),`<b>${wkName()}</b> · ${esc(dStr(W_FIRST))} → ${esc(dStr(W_SHOW_END))} · ${live?`${live} game${live>1?'s':''} live`:'no game live right now'} · every game played by the engine`);
   setHTML(document.getElementById('h1txt'), live ? 'Live <span class="now">now</span>' : revActive(t) ? (REV.mode==='classic'?'Sunday <span class="now">Classic</span>':REV.mode==='road'?'Road to the <span class="now">Final</span>':'Week <span class="now">in review</span>') : fin ? 'Replays <span class="now">on</span>' : 'Kickoff <span class="now">soon</span>');
   renderClock();
   betTick(t);
@@ -9669,7 +9676,7 @@ function trkHistHTML(H){
   return `<p class="trk-gl">Week by week · ${esc(H[0].l)}</p>`+H.map(x=>`<div class="pc-line"><span>Week ${x.week}</span><b>${trkFmt(x.v,x.f,true)}${x.qualified?trkRk(x.rank,x.of):' <span class="trk-rk">not ranked</span>'}</b></div>`).join(''); }
 function trkAwardsHTML(A){
   if(!A||!A.length) return '';
-  return `<div class="card" style="margin-top:14px"><div class="card-h"><h2>Tracking awards</h2><span class="label">Week ${SW.week.index} · final · free</span></div>
+  return `<div class="card" style="margin-top:14px"><div class="card-h"><h2>Tracking awards</h2><span class="label">${wkName()} · final · free</span></div>
     <div class="trk-aw">${A.map(a=>`<div class="rc-item"><span class="badge">${esc(a.team)}</span><div class="grow"><b>${esc(a.title)}</b><small><button class="link" type="button" data-ins-pl="${esc(a.id)}" data-pt="${esc(a.team)}">${esc(a.name)}</button> · ${esc(a.label)}</small></div><em>${trkFmt(a.value,a.fmt,true)}</em></div>`).join('')}</div>
     <p class="np-note">The best qualified player of the whole week in each stat. League averages are in the Tracking tables.</p></div>`; }
 function trkGameHTML(gid,end){
@@ -9703,7 +9710,7 @@ function renderInsights(t,force){
   const key=['ins',D?D.final:'-',D&&D.pro,INS.tab,INS.a,INS.b,INS.day,INS.err>0&&!D,INS.tab==='h2h'?SCHED.map(g=>gStatus(g,t)[0]).join(''):'',
     TRK.d?TRK.d.final+':'+TRK.d.pro:'-',TRK.err>0&&!TRK.d,TRK.grp,TRK.sort,TRK.asc,TRK.all].join('|');
   if(!force&&el._k===key) return; el._k=key;
-  const head=`<div class="view-head"><h2>Insights</h2><p class="eyebrow">Week ${SW.week.index} · from the ${D?D.final:finals} game${(D?D.final:finals)===1?'':'s'} already played · updates as each game ends · play money only</p>
+  const head=`<div class="view-head"><h2>Insights</h2><p class="eyebrow">${wkName()} · from the ${D?D.final:finals} game${(D?D.final:finals)===1?'':'s'} already played · updates as each game ends · play money only</p>
     <div class="seg ins-tabs" role="tablist" aria-label="Insights">${[['week','This week'],['h2h','Head-to-head']].concat(TRK.on?[['tracking','Tracking']]:[],[['recap','Day recap']]).map(([k,l])=>`<button type="button" role="tab" data-ins-tab="${k}" aria-selected="${INS.tab===k}">${l}</button>`).join('')}</div></div>`;
   if(INS.tab==='tracking'&&TRK.on){ el.innerHTML=head+trkHTML(); return; }
   if(!D){ el.innerHTML=head+(INS.err?'<div class="card"><p class="st-empty"><b>Insights could not be loaded</b>Trying again in a moment.</p></div>':'<div class="card"><p class="st-none">Loading…</p></div>'); return; }
@@ -9722,7 +9729,7 @@ function seasonBoot(){
   if(!SERVER&&!(real>=W_FIRST-24*3600e3 && real<=W_END+3600e3)){ CLOCK.demo=true; CLOCK.base=W_FIRST+3*60e3; CLOCK.at=real;
     const c=lsGet('gc-clock-v1');   /* resume the preview clock where the viewer left it (same week, within 12 h) */
     if(c&&c.week===SW.week.start&&isFinite(c.base)&&isFinite(c.at)&&real-c.at<12*3600e3&&c.base+(real-c.at)<W_END+3600e3){ CLOCK.base=c.base; CLOCK.at=c.at; } }
-  document.getElementById('weekChip').firstChild.textContent=`Week ${SW.week.index} · ${wRange()} `;
+  document.getElementById('weekChip').firstChild.textContent=`${wkName()} · ${wRange()} `;
   document.getElementById('engineTxt').innerHTML=`<i class="dot"></i>Sim engine <b>V3</b> · ${Object.keys(SW.teams).length} franchises`;
   headlines.length=0;
   loadWallet(); applySettings(); lastStake=SET.stake; slip.open=[];
@@ -9834,7 +9841,7 @@ function localMidnight(ms){
   const g=k=>+(p.find(x=>x.type===k)||{value:0}).value;
   return ms-((g('hour')*60+g('minute'))*60+g('second'))*1000;
 }
-const WEEK_MON=SEASON?localMidnight(W_FIRST):0, WEEK_OPEN=SEASON?(SERVER&&SERVER.open_ms!=null?Math.min(SERVER.open_ms,WEEK_MON):WEEK_MON):0, WEEK_RESET=SEASON?localMidnight(W_FIRST+7*864e5):0   /* next Monday 00:00, also across a clock change */;
+const WEEK_MON=SEASON?localMidnight(W_FIRST):0, WEEK_OPEN=SEASON?(SERVER&&SERVER.open_ms!=null?Math.min(SERVER.open_ms,WEEK_MON):WEEK_MON):0, WEEK_RESET=SEASON?Math.max(localMidnight(W_FIRST+7*864e5),S28?W_END+60e3:0):0   /* next Monday 00:00, also across a clock change */;
 const r2=v=>Math.round(v*100)/100;
 const amOf=d=>d>=2?(d-1)*100:-100/(d-1);           /* decimal → the page's internal price (decOf gives it back) */
 
@@ -9877,7 +9884,7 @@ function quote(raw,t){
   if(t<WEEK_OPEN) lock('opens'); else if(st==='final') lock('final'); else if(!revealed(s,t)) lock('seeds'); else if(q.price==null) lock('na');
   return q;
 }
-function openText(){ return WEEK_OPEN<WEEK_MON?"Betting opens after last week's Grand Final":'Betting opens Monday 00:00'; }
+function openText(){ return WEEK_OPEN<WEEK_MON?"Betting opens after last week's Grand Final":'Betting opens '+WK_DAY+' 00:00'; }
 function lockText(w){ return {opens:openText(),final:'Game over · market closed',closed:'Market closed',seeds:'Opens when the seeds are set',live:'Futures pause while games are live',na:'Not priced by the engine'}[w]||'Market closed'; }
 
 /* ---------- the wallet: a ledger of bets; balance and results are worked out at time t ---------- */
@@ -10356,7 +10363,7 @@ function renderBets(t){
       <th scope="row" class="tl"><span class="bt-t">${esc(r.title)}</span><small>${esc(r.legs?betKind(r):r.sub)} · ${esc(betContext(r,t))}</small>${legsHTML(r,t)}</th>
       <td>${fmtO(r.price)}</td><td>${money(r.stake)}</td><td><span class="bt-st ${r.st}">${ST_LAB[r.st]}</span></td>
       <td class="bt-ret">${r.st==='open'?money(r2(r.stake*betDec(r))):money(r.ret)}${r.st==='open'?'<small>to return</small>':''}</td><td><div class="bt-acts">${cashHTML(r,t)}${go}</div></td></tr>`; }).join('');
-  el.innerHTML=`<div class="view-head"><h2>My bets</h2><p class="eyebrow"><b>Week ${SW.week.index}</b> · ${SERVER&&WALLET_CARRY?'play money · your balance carries over to next week':`$${BANKROLL.toLocaleString('en-US')} of play money · resets Monday 00:00 Brussels`}${CLOCK.demo?' · <b>preview wallet</b> (kept apart from real time)':''}</p>${SERVER?histSeg():''}</div>
+  el.innerHTML=`<div class="view-head"><h2>My bets</h2><p class="eyebrow"><b>${wkName()}</b> · ${SERVER&&WALLET_CARRY?'play money · your balance carries over to next week':`$${BANKROLL.toLocaleString('en-US')} of play money · resets Monday 00:00 Brussels`}${CLOCK.demo?' · <b>preview wallet</b> (kept apart from real time)':''}</p>${SERVER?histSeg():''}</div>
     <div class="bt-kpis">
       <div class="card bt-k"><span class="label">Balance</span><b>${money(L.balance)}</b><small>${SERVER&&WALLET_CARRY?`${money(WALLET_BASE)} when the week opened`:`of $${BANKROLL.toLocaleString('en-US')}`}</small></div>
       <div class="card bt-k"><span class="label">Settled P/L</span><b class="${L.net<0?'dn':'up'}">${sgn(L.net)}</b><small>${L.won} won · ${L.lost} lost</small></div>
@@ -10368,7 +10375,7 @@ function renderBets(t){
       ${rows.length?`<div class="st-scroll"><table class="tst bets"><thead><tr><th class="tl">Placed</th><th scope="col" class="tl">Bet</th><th>Odds</th><th>Stake</th><th>Result</th><th>Return</th><th aria-label="Game"></th></tr></thead><tbody>${tr}</tbody></table></div>`
         : `<div class="st-empty"><b>${L.rows.length?'Nothing in this filter':'No bets yet this week'}</b>${L.rows.length?'Switch the filter to see your other bets.':'Tap any price on the board, the schedule or the futures table, then place it from the slip.'}${L.rows.length?'':'<div><button class="chip-btn bt-go" type="button" data-view-go="live">Go to the board</button></div>'}</div>`}
     </div>
-    ${SERVER?`<div class="card bt-card"><div class="card-h"><h2>Leaderboard</h2><div class="seg" role="tablist" aria-label="Leaderboard">${[['week',`Week ${SW.week.index}`],['season','Season']].map(([k,l])=>`<button type="button" role="tab" data-lbscope="${k}" aria-selected="${LB.scope===k}">${l}</button>`).join('')}</div></div><div id="lbBox">${leaderboardHTML()}</div></div>`:''}
+    ${SERVER?`<div class="card bt-card"><div class="card-h"><h2>Leaderboard</h2><div class="seg" role="tablist" aria-label="Leaderboard">${[['week',`${wkName()}`],['season','Season']].map(([k,l])=>`<button type="button" role="tab" data-lbscope="${k}" aria-selected="${LB.scope===k}">${l}</button>`).join('')}</div></div><div id="lbBox">${leaderboardHTML()}</div></div>`:''}
     <div class="card bt-rules"><span class="label">House rules</span><ul>
       <li>${SERVER&&WALLET_CARRY?`You start with $${BANKROLL.toLocaleString('en-US')}. Your balance carries over from one week to the next. Once it is empty and no bet is open, refill it with $${REFILL_AMT.toLocaleString('en-US')} from the wallet card.`:`$${BANKROLL.toLocaleString('en-US')} every Monday at 00:00 (Brussels). What is left of last week, and any bet still open, is lost at the reset.`}</li>
       <li>Singles and combos, minimum $${MIN_STAKE}. Moneyline, spread and total before and during each game; futures between slots (singles only).</li>
@@ -11084,7 +11091,7 @@ async function histWeek(start){
 }
 function histSeg(){
   const past=(HIST.list||[]).filter(w=>w.week!==SW.week.start); if(!past.length) return '';
-  const opts=[[SW.week.start,`Week ${SW.week.index} · now`],...past.map(w=>[w.week,`Week ${w.index}`])];
+  const opts=[[SW.week.start,`${wkName()} · now`],...past.map(w=>[w.week,`Week ${w.index}`])];
   return `<div class="seg wk-seg" role="tablist" aria-label="Week">${opts.map(([k,l])=>`<button type="button" role="tab" data-hw="${k}" aria-selected="${(HIST.sel||SW.week.start)===k}">${l}</button>`).join('')}</div>`;
 }
 function pastHTML(){
@@ -11357,7 +11364,7 @@ function renderLeagues(t){
     <form data-lgform="join" class="lg-form" autocomplete="off"><input class="set-sel" type="text" maxlength="6" placeholder="Invite code" aria-label="Invite code" style="text-transform:uppercase" required><button class="chip-btn" type="submit"${LG.busy?' disabled':''}>Join</button></form>
     <p class="lg-err" role="alert">${esc(LG.err)}</p></div>`;
   const L=list&&list.find(l=>l.id===LG.sel), d=L&&LG.data[L.id+'|'+LG.scope];
-  const main=L?`<div class="card"><div class="card-h"><h2>${esc(L.name)}</h2><div class="seg" role="tablist" aria-label="League leaderboard">${[['week',`Week ${SW.week.index}`],['season','Season']].map(([k,l])=>`<button type="button" role="tab" data-lg="scope" data-arg="${k}" aria-selected="${LG.scope===k}">${l}</button>`).join('')}</div></div>
+  const main=L?`<div class="card"><div class="card-h"><h2>${esc(L.name)}</h2><div class="seg" role="tablist" aria-label="League leaderboard">${[['week',`${wkName()}`],['season','Season']].map(([k,l])=>`<button type="button" role="tab" data-lg="scope" data-arg="${k}" aria-selected="${LG.scope===k}">${l}</button>`).join('')}</div></div>
     <div class="lg-share"><span class="label">Invite code</span><span class="lg-code">${esc(L.code)}</span>${navigator.share?'<button type="button" class="chip-btn" data-lg="share">Share</button>':''}<button type="button" class="chip-btn" data-lg="copy">Copy link</button></div>
     ${d?lgTable(d):'<p class="st-none">Loading the leaderboard…</p>'}
     <div class="lg-manage">${L.owner?`<form data-lgform="rename" class="lg-form" autocomplete="off" style="margin:0"><input class="set-sel" type="text" maxlength="32" value="${esc(L.name)}" aria-label="League name"><button class="chip-btn" type="submit">Rename</button></form>
