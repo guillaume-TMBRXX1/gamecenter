@@ -4675,15 +4675,21 @@ def tracking_data(w, t):
     cle = (w.start, len(finis))
     with _TRK_LOCK:
         d = _TRK_CACHE.get(cle)
-        if d is None:
-            M = tracking_modeles()
-            comptes = [_trk_compte(w, g, M) for g in finis]
-            jours = len({datetime.fromtimestamp(g["ko"] / 1000, TZ).date() for g in finis})
-            agg = _ngs.agreger(comptes)
-            d = (_ngs.tableaux(agg, M) if finis else None, len(finis), jours, agg)
+    if d is not None:
+        return d
+    # 30/11/2026 : le calcul se fait hors du verrou (le verrou ne sert qu'à lire et ranger) ; tenu pendant les comptes
+    # des semaines passées (≈ 5 s chacune), il faisait attendre /api/tracking plus de 30 s
+    M = tracking_modeles()
+    comptes = [_trk_compte(w, g, M) for g in finis]
+    jours = len({datetime.fromtimestamp(g["ko"] / 1000, TZ).date() for g in finis})
+    agg = _ngs.agreger(comptes)
+    d = (_ngs.tableaux(agg, M) if finis else None, len(finis), jours, agg)
+    with _TRK_LOCK:
+        if cle not in _TRK_CACHE:
             _TRK_CACHE.clear(); _TRK_CACHE[cle] = d
-            if len(_TRK_MATCH) > 1200:               # une semaine et demie de matchs au plus : on repart de zéro
-                _TRK_MATCH.clear()
+        d = _TRK_CACHE[cle]
+        if len(_TRK_MATCH) > 1200:                   # une semaine et demie de matchs au plus : on repart de zéro
+            _TRK_MATCH.clear()
     return d
 
 
@@ -4755,10 +4761,12 @@ def tracking_semaines_passees(w, t):
         k = x.folder
         with _TRK_LOCK:
             d = _TRK_SEM.get(k)
-            if d is None:
-                finis = [g for g in x.sched if x.status(g, t) == "final" and g.get("result")]
-                agg = _ngs.agreger([_ngs.compter(x.feed(g["id"]), M) for g in finis])
-                d = _TRK_SEM[k] = (x.doc["week"]["index"], agg, _ngs.tableaux(agg, M) if finis else None)
+        if d is None:                                # calculé hors du verrou (voir tracking_data)
+            finis = [g for g in x.sched if x.status(g, t) == "final" and g.get("result")]
+            agg = _ngs.agreger([_ngs.compter(x.feed(g["id"]), M) for g in finis])
+            d = (x.doc["week"]["index"], agg, _ngs.tableaux(agg, M) if finis else None)
+            with _TRK_LOCK:
+                d = _TRK_SEM.setdefault(k, d)
         out.append(d)
     return out
 
