@@ -61,18 +61,47 @@ def _weeks(weeks_dir):
     return sorted(n[5:] for n in os.listdir(weeks_dir) if n.startswith("week_") and os.path.exists(os.path.join(weeks_dir, n, "week.json"))) if os.path.isdir(weeks_dir) else []
 
 
+def saison28_debut():
+    """Premier jour (un vendredi) des saisons de 28 jours (programme/Saison_28_jours_plan.md) ; None si coupé
+    (GC_SAISON28=off). Le notebook (section 14.3) lit les mêmes variables."""
+    if (os.environ.get("GC_SAISON28") or "on").strip().lower() in ("off", "0", "non", "no"):
+        return None
+    return date.fromisoformat(os.environ.get("GC_SAISON28_DEBUT") or "2026-12-04")
+
+
+def week_start_ok(d):
+    """Une semaine commence un lundi, ou un vendredi à partir du début des saisons de 28 jours."""
+    s28 = saison28_debut()
+    return d.weekday() == 4 if s28 and d >= s28 else d.weekday() == 0
+
+
+def next_week_start(last):
+    """Le début de la semaine qui suit celle commencée le `last` : 7 jours plus tard, sauf au passage aux saisons de
+    28 jours (la semaine du lundi d'avant s'arrête là : 04/12/2026, décision de Guillaume du 30/11)."""
+    nxt = last + timedelta(days=7)
+    s28 = saison28_debut()
+    if s28 and last < s28 <= nxt:
+        return s28
+    return nxt
+
+
 def week_to_produce(weeks_dir, now_ms, lead_hours=48):
-    """(lundi de la semaine à produire, lundi de la dernière semaine) si la dernière semaine se termine dans moins de
-    `lead_hours` et que la suivante manque ; sinon None. Partagé avec outils/ci/votes_supporters.py (FO-3)."""
+    """(début de la semaine à produire, début de la dernière semaine) si la dernière semaine se termine dans moins de
+    `lead_hours` et que la suivante manque ; sinon None. Partagé avec outils/ci/votes_supporters.py (FO-3). Une semaine
+    commence un lundi, ou un vendredi à partir du début des saisons de 28 jours (saison28_debut)."""
     ws = _weeks(weeks_dir)
     if not ws:
         return None
     last = date.fromisoformat(ws[-1])
-    nxt = last + timedelta(days=7)
+    nxt = next_week_start(last)
     today = datetime.fromtimestamp(now_ms / 1000, TZ).date()
-    this_monday = today - timedelta(days=today.weekday())
-    if nxt < this_monday:          # serveur resté éteint plusieurs semaines : on saute à la semaine en cours
-        nxt = this_monday          # (staffs repris de la dernière semaine jouée)
+    s28 = saison28_debut()
+    if s28 and today >= s28:
+        this_start = today - timedelta(days=(today.weekday() - 4) % 7)      # le vendredi de la semaine en cours
+    else:
+        this_start = today - timedelta(days=today.weekday())
+    if nxt < this_start:           # serveur resté éteint plusieurs semaines : on saute à la semaine en cours
+        nxt = this_start           # (staffs repris de la dernière semaine jouée)
     reset = datetime(nxt.year, nxt.month, nxt.day, tzinfo=TZ).timestamp() * 1000
     if reset - now_ms > lead_hours * 3600 * 1000:
         return None
@@ -90,7 +119,8 @@ def generate_next(weeks_dir, now_ms, lead_hours=48):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--lundi", help="lundi de la semaine (AAAA-MM-JJ)")
+    ap.add_argument("--lundi", help="début de la semaine (AAAA-MM-JJ) : un lundi, ou un vendredi à partir des saisons "
+                                    "de 28 jours")
     ap.add_argument("--suivante", action="store_true",
                     help="mode automatique (GitHub) : produit la semaine qui suit la dernière de data/weeks, "
                          "seulement si elle commence dans moins de 72 h ; sinon ne fait rien")
@@ -108,10 +138,11 @@ if __name__ == "__main__":
     if not a.lundi:
         sys.exit("indiquez --lundi AAAA-MM-JJ (ou --suivante)")
     monday = date.fromisoformat(a.lundi)
-    if monday.weekday() != 0:
-        sys.exit("--lundi doit être un lundi")
+    if not week_start_ok(monday):
+        sys.exit("--lundi doit être un lundi (ou un vendredi à partir des saisons de 28 jours)")
     weeks_dir = os.path.join(a.data, "weeks")
-    prev = os.path.join(weeks_dir, f"week_{monday - timedelta(days=7)}", "week.json")
+    avant = [w for w in _weeks(weeks_dir) if date.fromisoformat(w) < monday]
+    prev = os.path.join(weeks_dir, f"week_{avant[-1]}", "week.json") if avant else ""
     prev = None if a.premiere or not os.path.exists(prev) else prev
     print("Semaine", monday, "· reprise de", prev or "staffs de départ", "· notebook", a.notebook)
     print("écrit :", run_notebook(monday, weeks_dir, prev, a.notebook))

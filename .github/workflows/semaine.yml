@@ -1,5 +1,7 @@
 # Calcule la semaine suivante de NFL Sim GameCenter, gratuitement, sur les machines de GitHub.
-# Samedi 3 h (heure de Bruxelles, ≈ 1 h UTC) ; dimanche même heure en secours si samedi a échoué.
+# Saisons de 28 jours (à partir du vendredi 04/12/2026, programme/Saison_28_jours_plan.md) : une semaine va du vendredi
+# au jeudi ; calcul le mercredi ≈ 2 h (heure de Bruxelles, 1 h UTC), secours le jeudi même heure. Les créneaux du samedi
+# et du dimanche (semaines du lundi, avant le 04/12) restent : sans semaine à produire, le script ne fait rien.
 # Le script ne fait rien si la semaine suivante existe déjà ou n'est pas encore à produire.
 # La nouvelle semaine est contrôlée (audit_moteur.py) puis ajoutée au dépôt → Railway remet le site à jour tout seul.
 # En cas d'échec, le job « suivi » ouvre (ou commente) l'issue « calcul-semaine » : étape fautive et fin du log ; il
@@ -9,6 +11,8 @@ name: Semaine suivante
 
 on:
   schedule:
+    - cron: "5 1 * * 3"
+    - cron: "5 1 * * 4"
     - cron: "5 1 * * 6"
     - cron: "5 1 * * 0"
   workflow_dispatch:

@@ -25,6 +25,7 @@ directement (requête simulée), sans réseau ni httpx. Il faut fastapi (require
 """
 import asyncio
 import glob
+from moteur.tests import semaines as _semaines
 import json
 import os
 import sys
@@ -35,8 +36,7 @@ import unittest
 
 ICI = os.path.dirname(os.path.abspath(__file__))
 RACINE = os.path.normpath(os.path.join(ICI, "..", ".."))
-SEMAINES = sorted(glob.glob(os.path.join(RACINE, "data", "weeks", "week_*")))
-
+SEMAINES = _semaines.filtrer(sorted(glob.glob(os.path.join(RACINE, "data", "weeks", "week_*"))))   # semaines avec Grand Final (saison de 28 jours : moteur/tests/semaines.py)
 try:                                    # même dossier temporaire que test_pauses.py si celui-ci a importé le serveur
     os.environ.setdefault("GC_DATA", tempfile.mkdtemp(prefix="gc-serveur-"))
     sys.path.insert(0, RACINE)

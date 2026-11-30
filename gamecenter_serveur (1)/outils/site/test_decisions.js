@@ -16,7 +16,7 @@ const EXE=process.env.CHROMIUM_PATH||(fs.existsSync('/opt/pw-browsers/chromium')
 let fail=0; const check=(c,msg)=>{ console.log((c?'  ✓ ':'  ✗ ')+msg); if(!c) fail++; };
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 
-const week=fs.readdirSync(WEEKS).filter(w=>w.startsWith('week_')).sort().pop();
+const week=fs.readdirSync(WEEKS).filter(w=>w.startsWith('week_')&&require('./semaines').avecFinale(WEEKS,w)).sort().pop();
 const W=JSON.parse(fs.readFileSync(path.join(WEEKS,week,'week.json'),'utf8'));
 const APRES=new Date(Math.max(...W.schedule.map(g=>Date.parse(g.kickoff)))+4*3600e3).toISOString();   // semaine finie
 const reg=W.schedule.filter(g=>g.phase==='regular').sort((a,b)=>Date.parse(a.kickoff)-Date.parse(b.kickoff));
@@ -34,7 +34,7 @@ for(const s of reg){
 
 async function server(port,env){
   const data=fs.mkdtempSync(path.join(os.tmpdir(),'gc-decisions-'));
-  fs.cpSync(WEEKS,path.join(data,'weeks'),{recursive:true});
+  for(const w of fs.readdirSync(WEEKS).filter(w=>w.startsWith('week_')&&require('./semaines').avecFinale(WEEKS,w))) fs.cpSync(path.join(WEEKS,w),path.join(data,'weeks',w),{recursive:true});
   const p=spawn('python3',['-m','uvicorn','serveur:app','--port',String(port)],{cwd:ROOT,stdio:'ignore',
     env:Object.assign({},process.env,{GC_DATA:data,GC_TEST_HOOK:'1',GC_PUSH_LOOP:'0',GC_DEMO_AT:APRES},env)});
   for(let i=0;i<240;i++){ try{ const r=await fetch(`http://localhost:${port}/api/time`); if(r.ok){ p.data=data; break; } }catch(e){} await pause(250); }

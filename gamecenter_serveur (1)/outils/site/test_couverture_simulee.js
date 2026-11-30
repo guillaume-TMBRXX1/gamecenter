@@ -18,7 +18,7 @@ let fail=0; const check=(c,msg)=>{ console.log((c?'  ✓ ':'  ✗ ')+msg); if(!c
 function feeds(){
   if(ARG&&fs.existsSync(ARG)&&fs.statSync(ARG).isFile()) return [{F:JSON.parse(fs.readFileSync(ARG,'utf8')),src:path.basename(ARG)}];
   const out=[];
-  for(const w of fs.readdirSync(WEEKS).filter(w=>w.startsWith('week_')).sort().reverse()){
+  for(const w of fs.readdirSync(WEEKS).filter(w=>w.startsWith('week_')&&require('./semaines').avecFinale(WEEKS,w)).sort().reverse()){
     const dir=path.join(WEEKS,w,'games'); if(!fs.existsSync(dir)) continue;
     for(const f of fs.readdirSync(dir).filter(f=>/^w\d+-r\d+\.json$/.test(f)).sort()){
       const F=JSON.parse(fs.readFileSync(path.join(dir,f),'utf8'));
@@ -33,7 +33,7 @@ function feeds(){
 async function server(){
   const data=fs.mkdtempSync(path.join(os.tmpdir(),'gc-cov-'));
   process.on('exit',()=>{ try{ fs.rmSync(data,{recursive:true,force:true}); }catch(e){} });
-  fs.cpSync(WEEKS,path.join(data,'weeks'),{recursive:true});   /* the site needs a season to open a replay */
+  for(const w of fs.readdirSync(WEEKS).filter(w=>w.startsWith('week_')&&require('./semaines').avecFinale(WEEKS,w))) fs.cpSync(path.join(WEEKS,w),path.join(data,'weeks',w),{recursive:true});   /* the site needs a season to open a replay */
   const p=spawn('python3',['-m','uvicorn','serveur:app','--port',String(PORT)],{cwd:ROOT,env:Object.assign({},process.env,{GC_DATA:data,GC_TEST_HOOK:'1'}),stdio:'ignore'});
   for(let i=0;i<120;i++){ try{ const r=await fetch(`http://localhost:${PORT}/api/time`); if(r.ok) return p; }catch(e){} await new Promise(r=>setTimeout(r,250)); }
   p.kill(); throw new Error('le serveur ne démarre pas');

@@ -12,7 +12,7 @@ const ROOT=path.resolve(__dirname,'..','..'), WEEKS=path.join(ROOT,'data','weeks
 const EXE=process.env.CHROMIUM_PATH||(fs.existsSync('/opt/pw-browsers/chromium')?'/opt/pw-browsers/chromium':undefined);
 let fail=0; const check=(c,msg)=>{ console.log((c?'  ✓ ':'  ✗ ')+msg); if(!c) fail++; };
 
-const weeks=fs.readdirSync(WEEKS).filter(w=>w.startsWith('week_')).sort();
+const weeks=fs.readdirSync(WEEKS).filter(w=>w.startsWith('week_')&&require('./semaines').avecFinale(WEEKS,w)).sort();
 const ALL=weeks.map(w=>JSON.parse(fs.readFileSync(path.join(WEEKS,w,'week.json'),'utf8')));
 const DOCS=ALL.filter(d=>d.week.index>=2);   /* l'histoire part de la semaine 2 (semaine 1 : 4 franchises seulement) */
 const W=DOCS[DOCS.length-1];
@@ -22,7 +22,7 @@ const AT=new Date(ko0+2*3600e3+5*60e3).toISOString();
 async function server(){
   const data=fs.mkdtempSync(path.join(os.tmpdir(),'gc-histoire-'));
   process.on('exit',()=>{ try{ fs.rmSync(data,{recursive:true,force:true}); }catch(e){} });   /* la copie des données ne reste pas dans le dossier temporaire */
-  fs.cpSync(WEEKS,path.join(data,'weeks'),{recursive:true});
+  for(const w of fs.readdirSync(WEEKS).filter(w=>w.startsWith('week_')&&require('./semaines').avecFinale(WEEKS,w))) fs.cpSync(path.join(WEEKS,w),path.join(data,'weeks',w),{recursive:true});
   const p=spawn('python3',['-m','uvicorn','serveur:app','--port',String(PORT)],{cwd:ROOT,env:Object.assign({},process.env,{GC_DATA:data,GC_TEST_HOOK:'1',GC_DEMO_AT:AT}),stdio:'ignore'});
   for(let i=0;i<240;i++){ try{ const r=await fetch(`http://localhost:${PORT}/api/time`); if(r.ok) return p; }catch(e){} await new Promise(r=>setTimeout(r,250)); }
   p.kill(); throw new Error('le serveur ne démarre pas');

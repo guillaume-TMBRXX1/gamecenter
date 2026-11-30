@@ -13,7 +13,7 @@ const ROOT=path.resolve(__dirname,'..','..'), WEEKS=path.join(ROOT,'data','weeks
 const EXE=process.env.CHROMIUM_PATH||(fs.existsSync('/opt/pw-browsers/chromium')?'/opt/pw-browsers/chromium':undefined);
 let fail=0; const check=(c,msg)=>{ console.log((c?'  ✓ ':'  ✗ ')+msg); if(!c) fail++; };
 
-const week=fs.readdirSync(WEEKS).filter(w=>w.startsWith('week_')).sort().pop();
+const week=fs.readdirSync(WEEKS).filter(w=>w.startsWith('week_')&&require('./semaines').avecFinale(WEEKS,w)).sort().pop();
 const W=JSON.parse(fs.readFileSync(path.join(WEEKS,week,'week.json'),'utf8'));
 const reg=W.schedule.filter(g=>g.phase==='regular'), SLOT=6;
 const slot=reg.filter(g=>g.slot===SLOT), KO=Date.parse(slot[0].kickoff);
@@ -23,7 +23,7 @@ const AT=new Date(KO-10*60e3-20e3).toISOString();
 async function server(){
   const data=fs.mkdtempSync(path.join(os.tmpdir(),'gc-rappels-'));
   process.on('exit',()=>{ try{ fs.rmSync(data,{recursive:true,force:true}); }catch(e){} });   /* la copie des données ne reste pas dans le dossier temporaire */
-  fs.cpSync(WEEKS,path.join(data,'weeks'),{recursive:true});
+  for(const w of fs.readdirSync(WEEKS).filter(w=>w.startsWith('week_')&&require('./semaines').avecFinale(WEEKS,w))) fs.cpSync(path.join(WEEKS,w),path.join(data,'weeks',w),{recursive:true});
   const p=spawn('python3',['-m','uvicorn','serveur:app','--port',String(PORT)],{cwd:ROOT,
     env:Object.assign({},process.env,{GC_DATA:data,GC_TEST_HOOK:'1',GC_DEMO_AT:AT,GC_PUSH_FAKE:'1',GC_PUSH_TICK:'2'}),stdio:'ignore'});
   for(let i=0;i<240;i++){ try{ const r=await fetch(URL0+'/api/time'); if(r.ok) return p; }catch(e){} await new Promise(r=>setTimeout(r,250)); }

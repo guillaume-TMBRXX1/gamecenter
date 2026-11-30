@@ -13,7 +13,7 @@ const EXE=process.env.CHROMIUM_PATH||(fs.existsSync('/opt/pw-browsers/chromium')
 let fail=0; const check=(c,msg)=>{ console.log((c?'  ✓ ':'  ✗ ')+msg); if(!c) fail++; };
 const TZ='Europe/Brussels', jour=ms=>new Intl.DateTimeFormat('en-CA',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(ms));
 
-const week=fs.readdirSync(WEEKS).filter(w=>w.startsWith('week_')).sort().pop();
+const week=fs.readdirSync(WEEKS).filter(w=>w.startsWith('week_')&&require('./semaines').avecFinale(WEEKS,w)).sort().pop();
 const W=JSON.parse(fs.readFileSync(path.join(WEEKS,week,'week.json'),'utf8'));
 const kos=W.schedule.map(g=>Date.parse(g.kickoff)).sort((a,b)=>a-b);
 const jours=[...new Set(kos.map(jour))];

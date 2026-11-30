@@ -8,6 +8,7 @@ validation d'un abonnement. Les envois sont simulés (GC_PUSH_FAKE=1) : rien ne 
     python -m unittest discover -s moteur/tests -t .        (depuis « gamecenter_serveur (1) »)
 """
 import glob
+from moteur.tests import semaines as _semaines
 import os
 import sys
 import tempfile
@@ -15,8 +16,7 @@ import unittest
 
 ICI = os.path.dirname(os.path.abspath(__file__))
 RACINE = os.path.normpath(os.path.join(ICI, "..", ".."))
-SEMAINES = sorted(glob.glob(os.path.join(RACINE, "data", "weeks", "week_*")))
-
+SEMAINES = _semaines.filtrer(sorted(glob.glob(os.path.join(RACINE, "data", "weeks", "week_*"))))   # semaines avec Grand Final (saison de 28 jours : moteur/tests/semaines.py)
 try:                                    # le serveur (fastapi) n'est pas installé partout : tests sautés
     os.environ.setdefault("GC_DATA", tempfile.mkdtemp(prefix="gc-rappels-"))
     os.environ.setdefault("GC_PUSH_LOOP", "0")

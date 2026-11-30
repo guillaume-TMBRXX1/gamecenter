@@ -21,6 +21,7 @@ from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 VERSION = "saison28-1"
+PREMIER_DEBUT = "2026-12-04"                                   # vendredi : jour 1 de la saison 1 (Guillaume, 30/11/2026)
 TZ = ZoneInfo("Europe/Brussels")
 JOURS = 28
 JOURNEES = 17

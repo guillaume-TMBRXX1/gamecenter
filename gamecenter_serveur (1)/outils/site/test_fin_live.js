@@ -9,7 +9,7 @@ const fs=require('fs'), path=require('path'), os=require('os'), {spawn,execFileS
 const ROOT=path.resolve(__dirname,'..','..'), WEEKS=path.join(ROOT,'data','weeks'), PORT=8179;
 const EXE=process.env.CHROMIUM_PATH||(fs.existsSync('/opt/pw-browsers/chromium')?'/opt/pw-browsers/chromium':undefined);
 let fail=0; const check=(c,msg)=>{ console.log((c?'  ✓ ':'  ✗ ')+msg); if(!c) fail++; };
-const W=fs.readdirSync(WEEKS).filter(w=>w.startsWith('week_')).sort().pop();
+const W=fs.readdirSync(WEEKS).filter(w=>w.startsWith('week_')&&require('./semaines').avecFinale(WEEKS,w)).sort().pop();
 const G=JSON.parse(execFileSync('python3',['-c',`
 import os,sys,json,tempfile
 d=tempfile.mkdtemp(); os.makedirs(d+'/weeks'); os.symlink(os.path.abspath('data/weeks/${W}'),d+'/weeks/${W}')

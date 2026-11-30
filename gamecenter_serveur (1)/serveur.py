@@ -189,9 +189,18 @@ class Week:
         self.open = self.monday     # recalculé par _assign_opens : paris ouverts dès la publication de la semaine
         self.reset = int((mon + timedelta(days=7)).timestamp() * 1000)
         self.reg = [g for g in self.sched if g["phase"] == "regular"]
-        self.nslots = max(g["slot"] for g in self.reg)          # 18 créneaux à 4 équipes, 14 à 8 (étape 6)
+        self.nslots = max((g["slot"] for g in self.reg), default=0)   # 18 créneaux à 4 équipes, 14 à 8 (étape 6)
         self.semis = [g for g in self.sched if g["phase"] == "semifinal"]
-        self.final = next(g for g in self.sched if g["phase"] == "ai_bowl")
+        # Saison de 28 jours (programme/Saison_28_jours_plan.md) : une semaine peut n'avoir ni demi-finale ni finale
+        # (semaines 1 à 3 d'une saison) ; elle se termine alors à la fin de son dernier match (self.last).
+        self.final = next((g for g in self.sched if g["phase"] == "ai_bowl"), None)
+        self.last = max(self.sched, key=lambda g: g["end"]) if self.sched else None
+        self.season = self.doc.get("season")             # saison de 28 jours : {number, week, start, …} ; None avant
+
+    def fini(self, t):
+        """La semaine est-elle jouée à l'instant t ? Sa finale, ou son dernier match pour une semaine sans finale."""
+        g = self.final or self.last
+        return g is not None and self.status(g, t) == "final"
 
     @property
     def feeds(self):
@@ -283,7 +292,8 @@ class Week:
                "schedule": [self.public_game(g, t) for g in self.sched],
                "standings_by_slot": d["standings_by_slot"][:cs],
                "futures": [f for f in d["futures"] if f["after_slot"] <= cs],
-               "standings": None, "seeds": None, "champion": None, "runner_up": None}
+               "standings": None, "seeds": None, "champion": None, "runner_up": None,
+               "season": d.get("season")}             # saison de 28 jours : {number, week, start} ; None avant
         if d.get("injuries"):                       # étape 7.4 : le rapport d'avant les cotes (pas les blessures à venir)
             out["injuries"] = {k: d["injuries"].get(k) for k in ("model", "published", "out", "signings")}
             by = {g["id"]: g for g in self.sched}
@@ -300,7 +310,7 @@ class Week:
                                        for a, r in (f.get("applied") or {}).items()}}
         if cs == self.nslots:
             out["standings"], out["seeds"] = d["standings"], d["seeds"]
-        if self.status(self.final, t) == "final":
+        if self.final is not None and self.status(self.final, t) == "final":
             out["champion"], out["runner_up"] = d["champion"], d["runner_up"]
         return out
 
@@ -311,6 +321,8 @@ class Week:
             if len(k) != 3 or k[1] not in ("regular_season", "reach_final", "ai_bowl") or k[2] not in self.doc["teams"]:
                 return None
             m, a = k[1], k[2]
+            if self.final is None or not self.semis:     # semaine sans playoffs (saison de 28 jours) : pas de futures
+                return {"price_dec": None, "line": None, "locked": "na"}
             cs = self.completed_slots(t)
             snap = next((f for f in reversed(self.doc["futures"]) if f["after_slot"] <= cs), self.doc["futures"][0])
             v = snap["markets"][m].get(a) or {}
@@ -360,6 +372,8 @@ class Week:
         res, at = None, 0
         if k[0] == "fut":
             m, a = k[1], k[2]
+            if self.final is None or not self.semis:     # semaine sans playoffs : aucun futures n'a pu être pris
+                return "push", 0
             if m == "regular_season":
                 at = max(g["end"] for g in self.reg)
                 if t >= at: res = "won" if self.doc["standings"][0]["team"] == a else "lost"
@@ -480,7 +494,8 @@ def _assign_opens():
     La page bascule sur la nouvelle semaine à ce moment-là (current_week)."""
     ws = sorted(_WEEKS.values(), key=lambda w: w.monday)
     for i, w in enumerate(ws):
-        w.open = 0 if i == 0 else min(w.monday, ws[i - 1].final["end"] + OPEN_AFTER_FINAL_MIN * 60 * 1000)
+        fin = ws[i - 1].final or ws[i - 1].last if i else None
+        w.open = 0 if i == 0 else min(w.monday, (fin["end"] if fin else w.monday) + OPEN_AFTER_FINAL_MIN * 60 * 1000)
 
 
 def current_week(t=None):
@@ -1502,7 +1517,7 @@ def week_results(index: int, request: Request):
         raise HTTPException(404)
     jeux = [g for g in w.sched if w.status(g, t) == "final"]
     resume = None
-    if w.status(w.final, t) == "final":
+    if w.final is not None and w.fini(t):
         resume = next((x for x in league_history(t, True).get("seasons") or [] if x.get("week") == index), None)
         resume = resume or {"champion": w.doc.get("champion"), "runner_up": w.doc.get("runner_up")}
     s = _recaps.page_semaine(index, jeux, len(w.sched), w.doc["teams"], resume, _origine(request), _franchises_tete())
@@ -1515,7 +1530,7 @@ def games_index(request: Request):
     ws = _semaines_ouvertes(t)
     sem = []
     for w in reversed(ws):
-        fin = w.status(w.final, t) == "final"
+        fin = w.fini(t)
         n = sum(1 for g in w.sched if w.status(g, t) == "final")
         if n:
             sem.append({"index": w.doc["week"]["index"], "champion": w.doc.get("champion") if fin else None,
@@ -3157,7 +3172,7 @@ def api_teams_history():
     t = now_ms()
     out = []
     for w in sorted(load_weeks().values(), key=lambda w: w.monday):
-        if w.open > t or w.status(w.final, t) != "final":
+        if w.open > t or w.final is None or not w.fini(t):     # une semaine sans finale n'a pas de champion
             continue
         d = w.doc
         out.append({"week": w.start, "index": d["week"]["index"], "champion": d.get("champion"),
@@ -3193,7 +3208,7 @@ def league_history(t, finished_weeks=False):
           if w.open <= t and w.doc["week"]["index"] >= HIST_DEPUIS]
     sem, cle = [], []
     for w in ws:
-        fini = w.status(w.final, t) == "final"
+        fini = w.fini(t)
         if finished_weeks and not fini:
             continue
         gs = [g for g in w.sched if w.status(g, t) == "final"]
@@ -5094,6 +5109,8 @@ def api_review():
     if not week_review_on():
         raise HTTPException(404, "review_off")
     w = _need_week(); t = now_ms()
+    if w.final is None:                              # saison de 28 jours : l'émission revient avec les playoffs
+        return JSONResponse({"on": False, "from": None}, headers={"Cache-Control": "no-store"})
     if t < w.lock:
         return JSONResponse({"on": False, "from": w.lock}, headers={"Cache-Control": "no-store"})
     finis = sorted((g for g in w.sched if w.status(g, t) == "final" and w.teams_known(g, t)), key=lambda g: (g["ko"], g["id"]))

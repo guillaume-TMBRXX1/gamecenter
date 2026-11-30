@@ -12,7 +12,7 @@ const EXE=process.env.CHROMIUM_PATH||(fs.existsSync('/opt/pw-browsers/chromium')
 let fail=0; const check=(c,msg)=>{ console.log((c?'  ✓ ':'  ✗ ')+msg); if(!c) fail++; };
 
 function feed(){
-  const w=fs.readdirSync(WEEKS).filter(w=>w.startsWith('week_')).sort().pop(), dir=path.join(WEEKS,w,'games');
+  const w=fs.readdirSync(WEEKS).filter(w=>w.startsWith('week_')&&require('./semaines').avecFinale(WEEKS,w)).sort().pop(), dir=path.join(WEEKS,w,'games');
   for(const f of fs.readdirSync(dir).sort()){ const F=JSON.parse(fs.readFileSync(path.join(dir,f),'utf8'));
     const cr=new Set(F.plays.map(P=>P.players&&P.players.defender&&P.players.defender.credit).filter(Boolean));
     const jet=F.plays.some(P=>P.call&&P.call.type==='run'&&/_(WR|TE)\d*$/.test((P.players&&P.players.carrier&&P.players.carrier.id)||''));
@@ -22,7 +22,7 @@ function feed(){
 async function server(){
   const data=fs.mkdtempSync(path.join(os.tmpdir(),'gc-noms-'));
   process.on('exit',()=>{ try{ fs.rmSync(data,{recursive:true,force:true}); }catch(e){} });   /* la copie des données ne reste pas dans le dossier temporaire */
-  fs.cpSync(WEEKS,path.join(data,'weeks'),{recursive:true});
+  for(const w of fs.readdirSync(WEEKS).filter(w=>w.startsWith('week_')&&require('./semaines').avecFinale(WEEKS,w))) fs.cpSync(path.join(WEEKS,w),path.join(data,'weeks',w),{recursive:true});
   const p=spawn('python3',['-m','uvicorn','serveur:app','--port',String(PORT)],{cwd:ROOT,env:Object.assign({},process.env,{GC_DATA:data,GC_TEST_HOOK:'1'}),stdio:'ignore'});
   for(let i=0;i<120;i++){ try{ const r=await fetch(`http://localhost:${PORT}/api/time`); if(r.ok) return p; }catch(e){} await new Promise(r=>setTimeout(r,250)); }
   p.kill(); throw new Error('le serveur ne démarre pas');

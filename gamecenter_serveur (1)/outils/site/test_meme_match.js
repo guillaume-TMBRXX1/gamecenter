@@ -11,7 +11,7 @@ if(a<0||b<0){ console.log('ÉCHEC : sgpPrice introuvable'); process.exit(1); }
 const sgpPrice=new Function('SEASON','SERVER','decOf',src.slice(a,b)+'; return sgpPrice;')({},null,x=>x>0?1+x/100:1+100/(-x));
 const dec=x=>x>0?1+x/100:1+100/(-x);
 const cases=[];
-for(const w of fs.readdirSync(path.join(ROOT,'data','weeks')).filter(x=>x.startsWith('week_')).sort().slice(-2)){
+for(const w of fs.readdirSync(path.join(ROOT,'data','weeks')).filter(x=>x.startsWith('week_')&&require('./semaines').avecFinale(path.join(ROOT,'data','weeks'),x)).sort().slice(-2)){
   const dir=path.join(ROOT,'data','weeks',w,'games');
   for(const f of fs.readdirSync(dir).filter(x=>/^w\d/.test(x))){
     const o=JSON.parse(fs.readFileSync(path.join(dir,f),'utf8')).game.pregame_odds;

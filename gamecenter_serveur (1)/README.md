@@ -3962,6 +3962,36 @@ ligue (≈ 20 s de plus).
 - **À faire par Guillaume** : redemander l'examen AdSense une fois la PR déployée, et **éviter de fusionner des PR
   pendant l'examen** (chaque déploiement coupe le site ≈ 1 min et le remet à froid).
 
+### 137. Saison de 28 jours, S-1 et S-2 : le calendrier, la semaine du vendredi (30/11/2026)
+
+`programme/Saison_28_jours_plan.md` (décisions de Guillaume du 30/11). À partir du **vendredi 04/12/2026**, une saison dure
+28 jours et se calcule **une semaine à la fois** ; une semaine va du vendredi au jeudi. La semaine 10 (du lundi 30/11)
+s'arrête le jeudi 03/12 : la semaine du 04/12 l'ouvre le vendredi 00:00 (`_assign_opens`), ses matchs du vendredi, ses
+demi-finales et sa finale ne sont plus montrés (les paris déjà posés se règlent sur le résultat, comme toujours).
+
+- **Calendrier** (`moteur/saison28.py`, S-1) : 17 journées d'une ronde de 12 (10 / 3 / 4 par équipe, domicile 8-9) ;
+  11:00 → 20:00, vedettes 21:00 et 02:00 la nuit suivante ; pause 18-20, quarts 21-22, demi-finales 23, finale 24,
+  hors-saison 25-28 ; têtes de série : 4 champions de division puis 4 meilleurs bilans.
+- **Notebook, section 14.3** (`run_week28`, `validate_week28`, `export_week28`) : la semaine reprend la précédente comme
+  avant (staffs ajustés, notes des joueurs, film de scouting, draft, blessures) et, en plus, les résultats de la saison
+  (`season_results`) ; classement cumulé de la saison, cotes de toutes les paires (futures et tableau à 8), futures sur la
+  saison, verrou le mardi 23:30 (vote des supporters fermé avant le calcul). `week.json` passe au schéma
+  `season-week/2` : `season` {number, start, week, days, phases, seeds, playoffs, champion} et `season_results`.
+  `server_week` (15.1) choisit `run_week28` pour un vendredi à partir de `SAISON28_DEBUT` (`GC_SAISON28=off` : jamais ;
+  `GC_SAISON28_DEBUT` : une autre date).
+- **Générateur** (`generer_semaine.py`) : la semaine qui suit celle du 30/11 commence le 04/12, puis chaque vendredi ;
+  `--lundi` accepte un vendredi à partir de cette date. **`semaine.yml`** : calcul le mercredi 1 h 05 UTC, secours le
+  jeudi (les créneaux du samedi et du dimanche ne font plus rien).
+- **Serveur** : une semaine sans demi-finale ni finale se charge (`Week.final` vaut None, `Week.fini(t)` : la finale, ou le
+  dernier match) ; futures fermés (« na ») et réglés « push » dans une telle semaine ; la semaine d'après s'ouvre après
+  son dernier match ; Week in review coupée ; `public_state` transmet `season`.
+- **Site** : ni tableau des playoffs ni futures dans une semaine sans playoffs ; heures et textes du calendrier (« a game
+  every hour, 11:00–20:00, then the featured games at 21:00 and 02:00 »).
+- **Tests** : `moteur/tests/test_saison28.py`, `test_saison28_serveur.py`. Les tests écrits pour la semaine du lundi au
+  dimanche travaillent sur les semaines qui ont une Grand Final (`moteur/tests/semaines.py`, `outils/site/semaines.js`).
+- **À venir** (avant le 11/12) : « Season 1 · Week 2 », le classement de la saison sur le site, les textes du lundi (Front
+  office, draft) passés au vendredi ; avant le 18/12 : pause et quarts ; avant le 25/12 : demi-finales, finale, hors-saison.
+
 ### Annexe — `.github/workflows/semaine.yml`
 
 ```yaml
