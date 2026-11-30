@@ -106,6 +106,40 @@ Ordre de grandeur : 6 à 8 PR, dont S-3 et S-5 les plus lourdes.
 - **La NFL** : la feuille signale les soirs où une vedette tombe face à la NFL (dimanche, lundi, jeudi soir, de septembre à
   janvier) ; à garder comme alerte, pas comme règle.
 
+## 7 bis. Décidé (Guillaume, 30/11/2026)
+
+- **Départ le vendredi 04/12/2026** (« tant pis pour cette semaine » : la semaine 10 s'arrête le jeudi 03/12 au soir, ses
+  matchs du vendredi, ses demi-finales et sa finale ne sont pas joués sur le site ; les paris déjà posés dessus se règlent
+  sur le résultat du moteur, comme toujours). L'examen AdSense est mis de côté : les PR reprennent.
+- **Calcul B, une semaine à la fois** : la semaine reste l'unité de calcul et de stockage (`week_<vendredi>`), du vendredi
+  au jeudi ; une saison = 4 semaines. Ce qui évolue d'une semaine à l'autre aujourd'hui continue de le faire : **paris
+  (cotes), forme des joueurs, scouting, performances, départs en retraite** (reportés de semaine en semaine comme
+  aujourd'hui : `players_next_week`, `scouting_next_week`, `staffs_next_week`, blessures, draft). Ensuite, si possible,
+  **jour par jour** à l'intérieur de la semaine (la semaine est calculée journée après journée : la forme et les blessures
+  peuvent changer entre deux journées, étape S-7).
+- **Portefeuille par semaine calendaire** (du vendredi au jeudi) ; la recharge reste possible dès qu'un joueur tombe sous la
+  mise minimale, sans pari ouvert (déjà le cas : `refill_ok`).
+
+### Le découpage d'une saison en 4 semaines
+
+| Semaine | Jours | Dates (saison 1) | Contenu | Calcul (au plus tard) |
+|---|---|---|---|---|
+| 1 | 1-7 | ven 04/12 → jeu 10/12 | journées 1 à 7 (84 matchs) | mer 02/12 |
+| 2 | 8-14 | ven 11/12 → jeu 17/12 | journées 8 à 14 (84 matchs), classement cumulé de la saison | mer 09/12 |
+| 3 | 15-21 | ven 18/12 → jeu 24/12 | journées 15 à 17 (36 matchs), pause (jours 18-20), quarts 1 et 4 (jour 21) | mer 16/12 |
+| 4 | 22-28 | ven 25/12 → jeu 31/12 | quarts 2 et 3, demi-finales, Grande Finale (dim 27/12), hors-saison : draft, retraites, bilan | mer 23/12 |
+
+### Ce qu'il faut pour chaque échéance
+
+- **Pour le 04/12 (semaine 1)** : le calendrier (S-1) ; le notebook qui calcule une semaine commençant un vendredi, 12 matchs
+  par jour aux nouvelles heures, sans playoffs (S-2) ; le générateur et `semaine.yml` qui produisent la semaine suivante
+  le mercredi (secours le jeudi) ; le serveur et le site qui acceptent une semaine sans demi-finale ni finale, et
+  l'ouvrent le vendredi 00:00 en fermant la semaine 10.
+- **Pour le 11/12 (semaine 2)** : le classement cumulé de la saison (notebook, serveur, site), « Season 1 · Week 2 ».
+- **Pour le 18/12 (semaine 3)** : la pause, les têtes de série à 8 et les quarts de finale.
+- **Pour le 25/12 (semaine 4)** : demi-finales, Grande Finale, hors-saison (draft, retraites, bilan), la saison 2 qui
+  démarre le vendredi 01/01/2027.
+
 ## 7. Points à décider (Guillaume)
 
 1. **La date de la première saison.** La feuille dit vendredi 04/12/2026 : c'est dans 4 jours, pendant la semaine 10 et
