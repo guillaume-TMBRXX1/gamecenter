@@ -3975,8 +3975,8 @@ demi-finales et sa finale ne sont plus montrés (les paris déjà posés se règ
 - **Notebook, section 14.3** (`run_week28`, `validate_week28`, `export_week28`) : la semaine reprend la précédente comme
   avant (staffs ajustés, notes des joueurs, film de scouting, draft, blessures) et, en plus, les résultats de la saison
   (`season_results`) ; classement cumulé de la saison, cotes de toutes les paires (futures et tableau à 8), futures sur la
-  saison, verrou le mardi 23:30 (vote des supporters fermé avant le calcul). `week.json` passe au schéma
-  `season-week/2` : `season` {number, start, week, days, phases, seeds, playoffs, champion} et `season_results`.
+  saison, verrou le mardi 23:30 (vote des supporters fermé avant le calcul). `week.json` garde le schéma
+  `season-week/1` (le site le vérifie) et reçoit `season` {number, start, week, days, phases, seeds, playoffs, champion} et `season_results`.
   `server_week` (15.1) choisit `run_week28` pour un vendredi à partir de `SAISON28_DEBUT` (`GC_SAISON28=off` : jamais ;
   `GC_SAISON28_DEBUT` : une autre date).
 - **Générateur** (`generer_semaine.py`) : la semaine qui suit celle du 30/11 commence le 04/12, puis chaque vendredi ;
