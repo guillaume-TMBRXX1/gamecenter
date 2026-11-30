@@ -223,7 +223,7 @@ def calculer(jeux, franchise=None):
             continue
         best = None
         for i, P in enumerate(f["plays"]):
-            if (P.get("quarter") or 0) < 3:
+            if (P.get("quarter") or 0) < 3 or _pat(P):          # 30/11/2026 : pas l'extra point, le touchdown d'avant
                 continue
             avant = _wp_avant(f, i)
             d = (wps[i] - (avant if avant is not None else 0.5)) * (1 if home else -1)
