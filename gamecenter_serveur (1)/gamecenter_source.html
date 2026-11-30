@@ -11601,7 +11601,7 @@ function chatTime(ts){ const d=new Date(ts), n=new Date(nowMs());
   return d.toDateString()===n.toDateString()?tStr(ts):dStr(ts)+' '+tStr(ts); }
 /* 30/11/2026 : un message envoyé depuis cette page est à soi même si l'état du salon General n'est pas chargé (chat d'un
    match ouvert seul) : sinon, rechargé pendant un retour en arrière du replay, il attendait d'être « atteint » */
-const CHAT_SENT=new Set();
+const CHAT_SENT=new Set(), CHAT_SENT_MSGS=[];   /* {room, msg} : remis après un rechargement du salon */
 function chatMine(m){ return CHAT_SENT.has(m.id)||!!(CH.st&&CH.st.a&&m.a===CH.st.a); }
 function chatFootHTML(X){ return `<div class="chat-foot" id="${X.p}Foot"></div>`; }
 
@@ -11872,7 +11872,8 @@ async function chatSend(X){
     inp.value='';
     const moved=X===MC&&r.msg.at>q.at;
     chatLine(X,moved?'Sent. It talks about the score or the result, so people watching a replay see it once they reach the live point.':r.masked?'Sent. Some words were hidden with ***.':'');
-    CHAT_SENT.add(r.msg.id); chatAppend(X,[r.msg],false); X.last=Math.max(X.last,r.msg.id);
+    CHAT_SENT.add(r.msg.id); CHAT_SENT_MSGS.push({room:X.room,msg:r.msg}); if(CHAT_SENT_MSGS.length>50) CHAT_SENT_MSGS.shift();
+    chatAppend(X,[r.msg],false); X.last=Math.max(X.last,r.msg.id);
     if(X===CH) lsSet(CHAT_SEEN_KEY,CH.last);
     const log=chatId(X,'Log'); log.scrollTop=log.scrollHeight; }
   catch(e){ chatLine(X,chatMsg(e),true); if(['banned','account_too_new','pseudo_reserved','chat_read_only','account_required'].includes(e.message)) chatStatus(); }
@@ -11951,6 +11952,9 @@ async function mcLoad(first){
       if(!r.more) break;
       first=false;
     }
+    /* un message envoyé pendant ce rechargement n'est pas dans sa réponse, et le suivi incrémental ne le reprend pas */
+    const own=CHAT_SENT_MSGS.filter(x=>x.room===room&&!MC.nodes.has(x.msg.id)&&!MC.pending.some(p=>p.id===x.msg.id)).map(x=>x.msg);
+    if(own.length) chatAppend(MC,own,false);
     if(!MC.msgs.length) chatEmpty(MC);
   }catch(e){ if(e.status===404){ MC.off=true; chatFoot(MC,true); } }
   finally{ MC.busy=false; }

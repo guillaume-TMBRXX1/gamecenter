@@ -40,7 +40,11 @@ const rail=async p=>{ if(await p.$('#viewInsights:not([hidden])')) return;
   else await p.evaluate(()=>document.querySelector('.rail-btn[data-view="insights"]').click()); };
 const onglet=async(p,tab)=>{ await rail(p);
   await p.waitForSelector(`#viewInsights [data-ins-tab="${tab}"]`,{timeout:15000}); await p.click(`#viewInsights [data-ins-tab="${tab}"]`);
-  await p.waitForFunction(t=>{ const b=document.querySelector(`#viewInsights [data-ins-tab="${t}"]`); return b&&b.getAttribute('aria-selected')==='true'&&!/Loading…/.test(document.getElementById('viewInsights').textContent); },tab,{timeout:30000}); };
+  try{ await p.waitForFunction(t=>{ const b=document.querySelector(`#viewInsights [data-ins-tab="${t}"]`); return b&&b.getAttribute('aria-selected')==='true'&&!/Loading…/.test(document.getElementById('viewInsights').textContent); },tab,{timeout:30000}); }
+  catch(e){ /* 30/11/2026 : ce que l'écran montrait (délai dépassé sur GitHub seulement) */
+    console.log('    onglet '+tab+' : '+JSON.stringify(await p.evaluate(t=>{ const v=document.getElementById('viewInsights'), b=document.querySelector(`#viewInsights [data-ins-tab="${t}"]`);
+      return {hidden:v&&v.hidden,selected:b&&b.getAttribute('aria-selected'),text:v?v.textContent.replace(/\s+/g,' ').slice(0,300):null}; },tab).catch(()=>null)));
+    throw e; } };
 const shot=async(p,nom,full)=>{ if(SHOTS){ fs.mkdirSync(SHOTS,{recursive:true}); await p.waitForTimeout(900); await p.screenshot({path:path.join(SHOTS,nom),fullPage:!!full}); } };
 const colonne=(p,i)=>p.$$eval('#viewInsights table.trk tbody tr',(rs,i)=>rs.map(r=>r.children[i].textContent.trim()),i);
 
