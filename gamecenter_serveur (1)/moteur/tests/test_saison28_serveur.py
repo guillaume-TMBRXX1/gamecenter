@@ -5,6 +5,7 @@
   Futures      fermés (« na ») et réglés « push » : aucun futures sans playoffs
   Ouverture    la semaine d'après s'ouvre après le dernier match d'une semaine sans finale ; une semaine du vendredi
                coupe celle du lundi d'avant (passage aux saisons de 28 jours, 04/12/2026)
+  Site (S-4)   chaque match transmet sa journée (journee) et s'il est en vedette (featured)
   Générateur   le début de la semaine suivante : lundi + 7 jusqu'au 04/12, puis le vendredi ; --lundi accepte un vendredi
 
     python -m unittest moteur.tests.test_saison28_serveur        (depuis « gamecenter_serveur (1) »)
@@ -33,6 +34,9 @@ class SemaineSansPlayoffs(unittest.TestCase):
         with open(os.path.join(src, "week.json"), encoding="utf-8") as fh:
             d = json.load(fh)
         reg = [g for g in d["schedule"] if g["phase"] == "regular" and g["slot"] <= 2]
+        for g in reg:
+            g["journee"], g["featured"] = g["slot"], g["kickoff"][11:16] == "21:00"
+        reg[0]["featured"] = True
         d["schedule"] = reg
         d["standings_by_slot"] = d["standings_by_slot"][:2]
         d["futures"] = d["futures"][:3]
@@ -64,6 +68,8 @@ class SemaineSansPlayoffs(unittest.TestCase):
         self.assertEqual(st["season"]["week"], 1)
         self.assertIsNotNone(st["standings"])                       # tous les créneaux de la semaine joués
         self.assertEqual(len(w.public_state(w.sched[0]["ko"] - 1)["schedule"]), len(w.sched))
+        g0 = w.public_state(w.sched[0]["ko"] - 1)["schedule"][0]             # S-4 : journée et vedette pour le site
+        self.assertEqual((g0["journee"], g0["featured"]), (w.sched[0]["slot"], True))
 
     def test_futures_fermes(self):
         w = self.w
