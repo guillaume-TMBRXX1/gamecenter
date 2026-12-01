@@ -108,6 +108,7 @@ if [ $S1 = 1 ]; then
   lancer "Site : rivalités, bilans des confrontations et mémoire" node outils/site/test_rivalites.js
 fi
 if [ $S2 = 1 ]; then
+  lancer "Site : saison de 28 jours (calendrier par journée, vedette, Playoff picture, paris de saison)" node outils/site/test_saison28.js
   # 19/11/2026 : les deux tests Tracking ici (le groupe « site » dépassait ses 60 min sur la PR #173)
   lancer "Site : Insights › Tracking (statistiques de suivi, stat du jour, cadenas)" node outils/site/test_tracking.js
   lancer "Site : Tracking dans les fiches (joueur, franchise, Head-to-head, Match centre)" node outils/site/test_tracking_fiches.js

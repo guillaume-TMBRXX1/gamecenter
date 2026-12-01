@@ -407,10 +407,22 @@ def champion(dossier, maintenant, toutes=(), n_actions=4):
             if json.load(fh).get("champion") == equipe:
                 titres += 1
     cand = []
-    for g in doc["schedule"]:
-        if g["phase"] not in ("semifinal", "ai_bowl") or equipe not in (g["home"], g["away"]):
+    sources = [(dossier, doc, feeds)]
+    num = (doc.get("season") or {}).get("number")
+    if num is not None:                                  # S-5c : saison de 28 jours — ses quarts de la semaine d'avant
+        for nom in sorted(par_nom):
+            if nom >= os.path.basename(os.path.normpath(dossier)):
+                continue
+            with open(os.path.join(par_nom[nom], "week.json"), encoding="utf-8") as fh:
+                d2 = json.load(fh)
+            if (d2.get("season") or {}).get("number") == num and any(g.get("playoff") for g in d2["schedule"]):
+                d2, f2 = charger_semaine(par_nom[nom])
+                sources.insert(0, (par_nom[nom], d2, f2))
+    for src, doc_s, feeds_s in sources:
+      for g in doc_s["schedule"]:
+        if g["phase"] not in ("quarterfinal", "semifinal", "ai_bowl") or equipe not in (g["home"], g["away"]):
             continue
-        G = feeds[g["id"]]
+        G = feeds_s[g["id"]]
         cote_g = "home" if g["home"] == equipe else "away"
         for i, P in enumerate(G["plays"]):
             r, gain = P.get("result"), P.get("gain") or 0
@@ -418,10 +430,10 @@ def champion(dossier, maintenant, toutes=(), n_actions=4):
             contre = P.get("offense") != cote_g and r in ("interception", "fumble_lost")
             if pour or contre or (_retour_td(P) and P.get("offense") != cote_g):
                 n, why = interet(G, i)
-                cand.append({"game": g["id"], "index": i, "note": n, "why": why, "play": P, "dossier": dossier,
+                cand.append({"game": g["id"], "index": i, "note": n, "why": why, "play": P, "dossier": src,
                              "ko": g["kickoff"]})
     cand.sort(key=lambda a: (-a["note"], a["ko"], a["index"]))
-    return {"team": equipe, "opp": fin[autre], "final": fin["id"], "score": (fs[cote], fs[autre]),
+    return {"team": equipe, "opp": fin[autre], "final": fin["id"], "score": (fs[cote], fs[autre]), "season": num,
             "bilan": {k: ligne.get(k, 0) for k in ("w", "l", "t")}, "titres": titres,
             "actions": sorted(cand[:n_actions], key=lambda a: (a["ko"], a["index"]))}
 

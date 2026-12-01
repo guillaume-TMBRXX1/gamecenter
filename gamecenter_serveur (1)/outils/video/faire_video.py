@@ -12,7 +12,8 @@
     python outils/video/faire_video.py chiffres                     le match hors norme de la semaine (≈ 35 s, 8.6 b) ;
                                                                       rien (sortie normale) s'il n'y en a pas
     python outils/video/faire_video.py franchise                    la franchise de la semaine (≈ 22 s, étape 8.6 b)
-    options : --semaine data/weeks/week_AAAA-MM-JJ (défaut : la dernière), --sortie videos/ (défaut), --port 8150
+    options : --semaine data/weeks/week_AAAA-MM-JJ (défaut : la dernière), --sortie videos/ (défaut), --port 8150,
+              --maintenant AAAA-MM-JJTHH:MM (heure imposée, pour un essai)
 
 Le site rejoue l'action sur son terrain (serveur local avec le crochet de test ; outils/video/filmer.js filme le
 navigateur), ffmpeg assemble les images et le son du stade (foule et effets du dépôt, audio/crowd et audio/sfx, calés
@@ -47,14 +48,14 @@ RACINE = os.path.normpath(os.path.join(ICI, "..", ".."))
 sys.path.insert(0, ICI)
 import choisir as C  # noqa: E402
 
-PHASE = {"regular": "Regular season", "semifinal": "Conference final", "ai_bowl": "Grand Final"}
+PHASE = {"regular": "Regular season", "quarterfinal": "Quarter-final", "semifinal": "Conference final", "ai_bowl": "Grand Final"}
 ORD = {1: "1st", 2: "2nd", 3: "3rd", 4: "4th"}
 ACCROCHE = os.environ.get("GC_VIDEO_ACCROCHE", "1").strip() != "0"   # étape 9.2 ; « 0 » : les vidéos d'avant
 HASHTAGS = "#americanfootball #footballtiktok #ai #simulation" if ACCROCHE else "#americanfootball #football #simulation #ai"
 FIN = {"type": "card", "kicker": "24 AI coaches · 1 league · live", "title": "snapline.live",
-       "sub": "No human calls the plays. Watch the next game live — free, a new game every 30 min.",
+       "sub": "No human calls the plays. Watch the next game live — free, a new game every hour.",
        "dur": 1.5 if ACCROCHE else 2.2}
-EPINGLE = "Watch the next game live → snapline.live (free, a new game every 30 min) 🏈"
+EPINGLE = "Watch the next game live → snapline.live (free, a new game every hour) 🏈"
 
 
 def horloge(P):
@@ -322,7 +323,7 @@ def plan_presentation(choix, semaines):
                     "top": {"kicker": "What is Snapline? · AI football", "title": phrase,
                             "sub": f"{g['away']} @ {g['home']} · {PHASE.get(g['phase'], '')}"}})
     seg.append({"type": "card", "kicker": "Free to watch", "title": "snapline.live",
-                "sub": "Type it in your browser · free · a new AI-coached game every 30 min", "dur": 2.5})
+                "sub": "Type it in your browser · free · a new AI-coached game every hour", "dur": 2.5})
     seg = ouvrir_sur_l_action(seg, PRESENTATION[0])                     # « 24 teams. / 24 AI coaches. »
     info = {"type": "presentation", "plays": [{"game": a["game"], "index": a["index"], "why": a["why"]} for a in choix]}
     legende = legendes("What is Snapline? 🏈 24 teams, 24 AI coaches, every game simulated and played live.",
@@ -428,19 +429,21 @@ def plan_champion(res, doc):
     bilan = f"{b['w']}-{b['l']}" + (f"-{b['t']}" if b.get("t") else "")
     stats = [{"v": f"{res['score'][0]}–{res['score'][1]}", "l": f"Grand Final vs {o}"}, {"v": bilan, "l": "Regular season"},
              {"v": res["titres"], "l": "Titles all-time"}]
-    seg = [{"type": "stats", "kicker": "Grand Final champions", "title": nom, "sub": f"{t} beat {o} {res['score'][0]}–{res['score'][1]}",
+    sn = res.get("season")                             # S-5c : saison de 28 jours
+    seg = [{"type": "stats", "kicker": f"Season {sn} champions" if sn else "Grand Final champions", "title": nom, "sub": f"{t} beat {o} {res['score'][0]}–{res['score'][1]}",
             "team": t, "stats": stats, "dur": 3.4}]
     seg += _segments_actions(res["actions"], {a["dossier"]: doc for a in res["actions"]},
                              {"kicker": "AI vs AI · road to the title", "title": nom})
     seg.append({"type": "card", "kicker": "Champions", "title": f"{t} {res['score'][0]}–{res['score'][1]} {o}",
-                "sub": "Coached by AI from the first snap · a new season starts Monday on snapline.live", "dur": 2.6})
+                "sub": "Coached by AI from the first snap · " + (f"Season {sn + 1} starts Friday on snapline.live" if sn else
+                                                                  "a new season starts Monday on snapline.live"), "dur": 2.6})
     seg = ouvrir_sur_l_action(seg, f"{nom} win the Grand Final")
     info = {"type": "champion", "team": t, "opp": o, "score": list(res["score"]), "titles": res["titres"],
             "plays": [{"game": a["game"], "index": a["index"]} for a in res["actions"]]}
     legende = legendes(f"{nom} win the Grand Final 🏆",
                        f"{res['score'][0]}–{res['score'][1]} against {_nom_equipe(doc, o)}, after a {bilan} regular season. "
                        f"Title number {res['titres']}.",
-                       "Who takes the crown next week?", "#grandfinal",
+                       "Who takes the crown next season?" if sn else "Who takes the crown next week?", "#grandfinal",
                        f"{nom} win the Grand Final, {res['score'][0]}–{res['score'][1]} | AI football")
     return _top(seg), seg, info, legende
 
@@ -552,6 +555,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("type", choices=("action", "resume", "presentation", "joueur", "champion", "chiffres", "franchise", "tracking"))
     ap.add_argument("--jour")
+    ap.add_argument("--maintenant", help="heure imposée (ISO, Bruxelles), pour un essai sur des semaines à venir")
     ap.add_argument("--match")
     ap.add_argument("--meilleure", action="store_true", help="action : la plus belle de toutes les semaines (matchs terminés)")
     ap.add_argument("--long", action="store_true", help="resume : la version longue (2 à 3 min), à la demande")
@@ -559,33 +563,34 @@ def main():
     ap.add_argument("--sortie", default="videos")
     ap.add_argument("--port", type=int, default=8150)
     a = ap.parse_args()
-    jour = a.jour or (datetime.now(C.TZ) - timedelta(hours=3)).date().isoformat()   # la journée qui vient de finir
+    NOW = datetime.fromisoformat(a.maintenant).replace(tzinfo=C.TZ) if a.maintenant else datetime.now(C.TZ)
+    jour = a.jour or (NOW - timedelta(hours=3)).date().isoformat()   # la journée qui vient de finir
     toutes = glob.glob(os.path.join(RACINE, "data", "weeks", "week_*"))
     if a.type in ("chiffres", "franchise"):
         dossier = a.semaine or semaine_du(jour)
-        res = (C.match_hors_norme(dossier, datetime.now(C.TZ), toutes) if a.type == "chiffres"
-               else C.franchise_de_la_semaine(dossier, toutes, datetime.now(C.TZ)))
+        res = (C.match_hors_norme(dossier, NOW, toutes) if a.type == "chiffres"
+               else C.franchise_de_la_semaine(dossier, toutes, NOW))
         if not res:
             print("aucun match hors norme cette semaine : pas de vidéo")      # pas une erreur : le workflow continue
             return
     elif a.type in ("joueur", "champion"):
         dossier = a.semaine or semaine_du(jour)
-        res = (C.joueur_de_la_semaine(dossier, datetime.now(C.TZ)) if a.type == "joueur"
-               else C.champion(dossier, datetime.now(C.TZ), toutes))
+        res = (C.joueur_de_la_semaine(dossier, NOW) if a.type == "joueur"
+               else C.champion(dossier, NOW, toutes))
         if not res or not res["actions"]:
             raise SystemExit("pas encore de match terminé" if a.type == "joueur" else "la Grand Final n'est pas terminée")
     elif a.type == "tracking":                       # NGS-6 : la récompense « Tracking » de la semaine
         dossier = a.semaine or semaine_du(jour)
-        res = C.tracking_de_la_semaine(dossier, datetime.now(C.TZ))
+        res = C.tracking_de_la_semaine(dossier, NOW)
         if not res:
             raise SystemExit("pas encore de match terminé, ou aucune action à montrer")
     elif a.type == "presentation":
-        choix = C.trois_actions(toutes, datetime.now(C.TZ))
+        choix = C.trois_actions(toutes, NOW)
         if len(choix) < 3:
             raise SystemExit("pas assez de matchs terminés")
         dossier = choix[0]["dossier"]
     elif a.type == "action" and a.meilleure:
-        m = C.meilleure_action(toutes, datetime.now(C.TZ))
+        m = C.meilleure_action(toutes, NOW)
         if not m:
             raise SystemExit("aucun match terminé")
         dossier = m["dossier"]

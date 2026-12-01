@@ -34,7 +34,7 @@ class Catalogue(unittest.TestCase):
     def test_complet(self):
         cles = [c[0] for c in B.CATALOGUE]
         self.assertEqual(len(cles), len(set(cles)))
-        self.assertEqual(len(cles), 20)
+        self.assertEqual(len(cles), 22)                      # S-5c : + Full season, Called the champion
         for c in B.CATALOGUE:
             self.assertIn(c[2], B.CATEGORIES)
             self.assertEqual(list(c[3]), sorted(c[3]))
@@ -125,6 +125,25 @@ class LectureDuJeu(unittest.TestCase):
         b = par_cle(D)
         for k in ("upset_caller", "perfect_day", "combo", "top_league", "top10"):
             self.assertFalse(b[k]["earned"], k)
+
+
+class Saison(unittest.TestCase):
+    """S-5c : Full season (les 4 semaines d'une saison de 28 jours) et Called the champion (pari de saison gagné)."""
+    def test_full_season(self):
+        S = [{"number": 1, "weeks": ["2026-12-04", "2026-12-11", "2026-12-18", "2026-12-25"]}]
+        jours = ["2026-12-05", "2026-12-13", "2026-12-24", "2026-12-27"]           # une visite par semaine
+        self.assertEqual(par_cle({"account": True, "days": jours, "seasons": S})["full_season"]["tier"], 1)
+        self.assertEqual(par_cle({"account": True, "days": jours[:3], "seasons": S})["full_season"]["value"], 0)
+        paris = [{"week": "2026-12-25", "day": "2026-12-25", "status": "open", "kind": "ml"}]
+        self.assertEqual(par_cle({"account": True, "days": jours[:3], "bets": paris, "seasons": S})["full_season"]["value"], 1)
+        self.assertEqual(par_cle({"account": True, "days": jours, "seasons": [dict(S[0], weeks=S[0]["weeks"][:3])]})
+                         ["full_season"]["value"], 0)                                 # saison incomplète
+
+    def test_called_champion(self):
+        b = {"week": "2026-12-04", "day": "2026-12-05", "price_dec": 6.0, "legs": 1}
+        self.assertTrue(par_cle({"account": True, "bets": [dict(b, status="won", kind="sfut_champion")]})["called_champion"]["earned"])
+        self.assertFalse(par_cle({"account": True, "bets": [dict(b, status="won", kind="sfut_division")]})["called_champion"]["earned"])
+        self.assertFalse(par_cle({"account": True, "bets": [dict(b, status="lost", kind="sfut_champion")]})["called_champion"]["earned"])
 
 
 class Communaute(unittest.TestCase):

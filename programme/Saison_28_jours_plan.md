@@ -164,7 +164,7 @@ semaine ; effet le vendredi suivant. Mais seulement 0 ou 1 retraite par semaine 
     saison : un choix par franchise, les moins bonnes équipes d'abord** (meilleur prospect) ; vote de l'identité de jeu
     de la saison suivante ; bilan de saison (champion, meilleurs joueurs, retraités célèbres). Vote jusqu'au mardi 23:30
     du hors-saison, calcul le mercredi, saison 2 le vendredi.
-- **S-5c — le reste** : **paris de saison** (faits le 01/12, README section 141, ouverts dès que fusionnés) (champion, vainqueurs de division, tête de série n° 1 ; ouverts semaines 1 à
+- **S-5c — le reste** : **paris de saison** (faits le 01/12, README section 141, ouverts dès que fusionnés) ; Week in review, badges de saison, vidéo de fin de saison, test navigateur : faits le 01/12 (README section 143) (champion, vainqueurs de division, tête de série n° 1 ; ouverts semaines 1 à
   3, réglés à la finale ; saison 2 si on manque le début de la saison 1) ; « Week in review » en fin de chaque semaine et
   rétrospective au hors-saison ; badges de saison ; vidéo de fin de saison ; tests navigateur recalés.
 
