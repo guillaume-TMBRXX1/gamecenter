@@ -1201,6 +1201,10 @@
   .bk-t span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .bk-t b{font:600 13px var(--f-mono)} .bk-t.win{color:var(--ink)} .bk-t.win b{color:var(--cyan)}
   .bk-g .link{align-self:flex-start;padding:2px 0}
+  .st-sfut .sf-div th{padding-top:14px;font:600 10.5px var(--f-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);text-align:left}
+  .st-sfut .sfut th[scope=row]{white-space:nowrap;font-weight:500} .st-sfut .sfut .badge{display:inline-grid;width:34px;height:22px;margin-right:8px;vertical-align:middle}
+  .st-sfut .sfut td{min-width:92px}
+  @media (max-width:560px){ .st-sfut .sfut .fn{display:none} .st-sfut .sfut td{min-width:0;padding:4px 2px} .st-sfut .sfut .badge{margin-right:0} .st-sfut .sfut thead th{font-size:10px;white-space:normal} }
   .tst.fut td{color:var(--ink);font-weight:600} .tst.fut td small{display:block;font:500 10px var(--f-mono);color:var(--ink-3)}
   .team-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
   .team-card{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;cursor:pointer;padding:16px}
@@ -8590,7 +8594,7 @@ function renderSchedule(t){
 }
 function renderStandings(t){
   const el=document.getElementById('viewStandings'), S=standingsAt(t), F=futuresAt(t), locked=t>=LOCK;
-  const key='st|'+S.slot+'|'+F.after_slot+'|'+SCHED.filter(g=>g.phase!=='regular').map(g=>gStatus(g,t)[0]).join('')+'|'+locked+'|'+anyLive(t)+'|'+slip.picks.map(p=>p.key).join(',')+'|'+(t>=WEEK_OPEN);
+  const key='st|'+S.slot+'|'+SFUT.at+'|'+F.after_slot+'|'+SCHED.filter(g=>g.phase!=='regular').map(g=>gStatus(g,t)[0]).join('')+'|'+locked+'|'+anyLive(t)+'|'+slip.picks.map(p=>p.key).join(',')+'|'+(t>=WEEK_OPEN);
   if(el._k===key) return; el._k=key;
   const LG=SW.week&&SW.week.league;   /* étape 6, 24 équipes : conférences et divisions (bible, section 14) */
   const SEED=S28&&LG&&S.slot?Object.fromEntries(s28Seeds(S.table).filter(x=>x.seed).map(x=>[x.team,x.seed])):{};   /* S-4 : tête de série du moment */
@@ -8608,7 +8612,7 @@ function renderStandings(t){
       ${st!=='upcoming'?`<button class="link" type="button" data-sched="${g.id}">${st==='live'?'Watch live →':'Replay →'}</button>`:''}</div>`; };
   const mk=(m,lab)=>`<tr><th scope="row">${lab}</th>${Object.keys(SW.teams).map(a=>`<td>${futOdd(m,a,t)}</td>`).join('')}</tr>`;
   el.innerHTML=`<div class="view-head"><h2>Standings</h2><p class="eyebrow">${locked?'<b>Locked</b> · final regular-season table · seeds set for the playoffs':`${S28?`After matchday ${matchday(S.slot)} of 17`:`After ${S.slot} of ${NSLOTS} rounds · locks Friday 23:30`}`}</p></div>
-    ${divTables}${S28&&LG?s28PlayoffCard(S,t):''}<div class="card">${LG?'<div class="card-h"><h2>League</h2><span class="label"># = league rank</span></div>':''}<div class="st-scroll"><table class="tst stand">${thead}<tbody>${tb}</tbody></table></div>
+    ${divTables}${S28&&LG?s28PlayoffCard(S,t):''}${S28&&SERVER&&SERVER.season_futures?sfutCard(t):''}<div class="card">${LG?'<div class="card-h"><h2>League</h2><span class="label"># = league rank</span></div>':''}<div class="st-scroll"><table class="tst stand">${thead}<tbody>${tb}</tbody></table></div>
     <p class="np-note">Tiebreakers: win percentage (ties count half) → head-to-head among tied teams → point differential → points scored → draw.</p></div>
     ${!po.length||S28?'':`<div class="st-two"><div class="card"><div class="card-h"><h2>Playoffs</h2><span class="label">${locked?'Seeds set':'Seeds after the lock'}</span></div><div class="bracket">${bx(po[0])}${bx(po[1])}${bx(po[2])}</div></div>
     <div class="card"><div class="card-h"><h2>Futures</h2><span class="label">Engine odds · ${F.after_slot?`after slot ${F.after_slot}`:'before the week'}</span></div>
@@ -9863,7 +9867,8 @@ function seasonBoot(){
   setInterval(()=>seasonRefresh(false),1000);
   if(SERVER){ joinRefresh(); chatInit(); insInit(); bdInit(); bdFromUrl(); serverWalletLoad(); setInterval(serverPoll,3000); serverPoll(); pushInit(); watchFromUrl(); joinFromUrl(); if(FO_ON) drFromUrl(); }
   if(SERVER&&SERVER.accueil) welcomeInit();
-  if(S28){ s28Tick(nowMs()); setInterval(()=>s28Tick(nowMs()),15000); }   /* S-4 : le bandeau de la saison de 28 jours */
+  if(S28){ s28Tick(nowMs()); setInterval(()=>s28Tick(nowMs()),15000); }
+  if(S28&&SERVER&&SERVER.season_futures){ sfutFetch(true); setInterval(()=>{ if(!document.hidden) sfutFetch(); },5000); }   /* S-5c */   /* S-4 : le bandeau de la saison de 28 jours */
   mesureVu();   /* section 131 */
 }
 /* Première visite (étape 9.3) : un match tout de suite — en direct s'il y en a un, sinon le dernier match terminé en replay,
@@ -9997,6 +10002,46 @@ const r2=v=>Math.round(v*100)/100;
 const amOf=d=>d>=2?(d-1)*100:-100/(d-1);           /* decimal → the page's internal price (decOf gives it back) */
 
 /* ---------- prices: what the board shows at time t ---------- */
+/* S-5c (README section 141) : paris de saison — cotes du serveur (/api/season_futures, toutes les 15 s), réglés à la
+   fin de la journée 17 (division, tête de série n° 1) ou de la Grande Finale (champion) */
+const isFutKey=k=>/^s?fut:/.test(k||'');
+const SFUT_M={champion:['Season champion',n=>`to win Season ${n}`],division:['Division winner',()=>'to win the division'],seed1:['No. 1 seed',()=>'to be the No. 1 seed']};
+const SFUT={d:null,at:0,busy:false,err:0};
+async function sfutFetch(force){
+  if(!S28||!SERVER||SFUT.busy) return; const now=Date.now(); if(!force&&now-SFUT.at<15000) return;
+  SFUT.busy=true; try{ SFUT.d=await api('/season_futures'); SFUT.at=now; SFUT.err=0; slipTick&&slipTick(nowMs()); renderView(true); }
+  catch(e){ SFUT.err++; SFUT.at=now; } finally{ SFUT.busy=false; }
+}
+function sfutQuote(key,t){
+  const [,m,a]=key.split(':'); if(!SFUT_M[m]||!SW.teams[a]) return null;
+  const D=SFUT.d, v=D&&D.markets&&D.markets[m]&&D.markets[m][a]||{};
+  const dv=D&&D.divisions?Object.keys(D.divisions).find(d=>D.divisions[d].includes(a)):null;
+  const q={key,fut:true,mk:m,side:a,line:null,title:`${TEAMS[a].name} ${m==='division'&&dv?`to win the ${dv} Division`:SFUT_M[m][1](S28?S28.number:1)}`,sub:`Season futures · ${SFUT_M[m][0]}`,price:v.price_dec?amOf(v.price_dec):null,locked:false,why:''};
+  const lock=w=>{ q.locked=true; q.why=w; };
+  if(t<WEEK_OPEN) lock('opens'); else if(D&&D.closes&&t>=D.closes[m]) lock('closed'); else if(q.price==null) lock('na');
+  return q;
+}
+function sfutSettle(key,t){
+  const [,m,a]=key.split(':'), R=SFUT.d&&SFUT.d.results||{};
+  if(m==='champion'&&R.champion&&t>=R.at_final) return {res:R.champion===a?'won':'lost',at:R.at_final};
+  if(m==='seed1'&&R.seed1&&t>=R.at_reg) return {res:R.seed1===a?'won':'lost',at:R.at_reg};
+  if(m==='division'&&R.division&&t>=R.at_reg) return {res:Object.values(R.division).includes(a)?'won':'lost',at:R.at_reg};
+  return {res:null,at:0};
+}
+function sfutOdd(m,a,t){
+  const key=`sfut:${m}:${a}`, q=sfutQuote(key,t), v=SFUT.d&&SFUT.d.markets&&SFUT.d.markets[m]&&SFUT.d.markets[m][a]||{};
+  const pc=v.p!=null?(v.p>=0.995?'>99%':v.p<0.01?'<1%':Math.round(v.p*100)+'%'):'';
+  return `<button type="button" class="odd fodd" data-key="${key}" aria-pressed="${slipHas(key)}"${q.locked?' disabled':''} aria-label="${esc(q.title)}, ${q.locked?esc(lockText(q.why)):fmtO(q.price)}"><b>${v.price_dec?v.price_dec.toFixed(2):'—'}</b><small>${pc}</small></button>`;
+}
+function sfutCard(t){
+  const D=SFUT.d; if(!D||!D.markets) return SFUT.err?'':`<div class="card st-sfut"><div class="card-h"><h2>Season futures</h2></div><p class="st-none">Loading the prices…</p></div>`;
+  const LG=SW.week.league||{}, ord=Object.entries(LG).flatMap(([c,ds])=>Object.entries(ds).map(([d,ts])=>[d,ts]));
+  const cl=m=>D.closes&&t>=D.closes[m];
+  return `<div class="card st-sfut"><div class="card-h"><h2>Season futures</h2><span class="label">Season ${D.season} · simulated to the end of the season · updated every few seconds</span></div>
+    <div class="st-scroll"><table class="tst fut sfut"><thead><tr><th scope="col">Team</th><th>Season champion${cl('champion')?' · closed':''}</th><th>Wins the division${cl('division')?' · closed':''}</th><th>No. 1 seed${cl('seed1')?' · closed':''}</th></tr></thead>
+    <tbody>${ord.map(([d,ts])=>`<tr class="sf-div"><th scope="rowgroup" colspan="4">${esc(d)} Division</th></tr>`+ts.slice().sort((x,y)=>((D.markets.champion||{})[y]||{p:0}).p-((D.markets.champion||{})[x]||{p:0}).p).map(a=>`<tr><th scope="row"><span class="badge" data-tm="${a}">${TEAMS[a].abbr}</span><span class="fn">${esc(TEAMS[a].name)}</span></th>${['champion','division','seed1'].map(m=>`<td>${D.markets[m]?sfutOdd(m,a,t):'—'}</td>`).join('')}</tr>`).join('')).join('')}</tbody></table></div>
+    <p class="np-note">Prices from 3,000 simulated ends of the season: results so far, the engine's odds for this week's games (live during a game) and team strength for the weeks to come · 8% margin. Divisions and the No. 1 seed settle after matchday 17, the champion after the Grand Final. A pick stays open from week to week: the winnings land in your wallet when it settles. Singles only.</p></div>`;
+}
 const FUT_M={regular_season:['Regular season winner','to win the regular season'],reach_final:['Reaches the Grand Final','to reach the Grand Final'],ai_bowl:['Wins the Grand Final','to win the Grand Final']};
 function anyLive(t){ return SCHED.some(g=>gStatus(g,t)==='live'); }
 function futClose(m){
@@ -10024,6 +10069,7 @@ function futQuote(key,t){
 function quote(raw,t){
   const key=normKey(raw);
   if(key.startsWith('fut:')) return futQuote(key,t);
+  if(key.startsWith('sfut:')) return sfutQuote(key,t);
   const [gid,mk,side]=key.split(':'), s=SCHED_BY[gid];
   if(!s||!['ml','sp','tot'].includes(mk)) return null;
   const st=gStatus(s,t);
@@ -10053,6 +10099,7 @@ function markSeen(t){ SEEN=new Set(WAL.bets.filter(b=>(SERVER||b.pt<=t)&&settle(
 function legDec(l){ return l.dec!=null?l.dec:decOf(l.price); }
 function settleLeg(key,line,t){
   let res=null, at=0;
+  if(key.startsWith('sfut:')) return sfutSettle(key,t);
   if(key.startsWith('fut:')){
     const [,m,a]=key.split(':');
     if(!SCHED.some(g=>g.phase==='ai_bowl')) return {res:'push',at:0};
@@ -10159,6 +10206,8 @@ function withFocus(fn){
 }
 function betContext(r,t){
   if(r.st==='cashed'&&r.cash) return `Cashed out ${dStr(r.cash.at)} · ${tStr(r.cash.at)}`;
+  if(r.key.startsWith('sfut:')){ const m=r.key.split(':')[1];
+    return r.st&&r.st!=='open'?'Season futures · settled':m==='champion'?'Settles after the Grand Final':'Settles after matchday 17'; }
   if(r.key.startsWith('fut:')){ const m=r.key.split(':')[1];
     if(!SCHED.some(g=>g.phase==='ai_bowl')) return 'Season futures';
     if(r.st&&r.st!=='open') return m==='regular_season'?`Regular season won by ${TEAMS[SW.standings[0].team].name}`:m==='reach_final'?'Grand Final: '+TEAMS[SCHED.find(g=>g.phase==='ai_bowl').away].abbr+' @ '+TEAMS[SCHED.find(g=>g.phase==='ai_bowl').home].abbr:`Grand Final won by ${TEAMS[SW.champion].name}`;
@@ -10246,7 +10295,7 @@ function sgpHint(gid){
   return `<span>Same Game Combo · ${n} legs at <b>${fmtO(amOf(sg.r.price_dec))}</b></span><button type="button" class="link" data-sgpgo>${comboOn()?'Open the slip':'Bet it as one'} →</button>`; }
 /* the slip as a Same Game Combo: every pick from one game → {gid, s, why, r}; otherwise null (an ordinary combo) */
 function sgpSlip(t){
-  const ps=slip.picks; if(!SG_ON||ps.length<COMBO_MIN||ps.some(p=>p.key.startsWith('fut:'))) return null;
+  const ps=slip.picks; if(!SG_ON||ps.length<COMBO_MIN||ps.some(p=>isFutKey(p.key))) return null;
   const gids=new Set(ps.map(p=>p.key.split(':')[0])); if(gids.size!==1) return null;
   const gid=[...gids][0], s=SCHED_BY[gid], f=s&&SEASON.feeds[gid], o=f&&f.game.pregame_odds, out={gid,s,why:'',r:null};
   if(ps.length>SG_MAX) out.why='A Same Game Combo takes 3 picks at most';
@@ -10258,7 +10307,7 @@ function comboCheck(){
   const ps=slip.picks; if(ps.length<COMBO_MIN) return 'Add at least 2 picks for a combo';
   const sg=sgpSlip(); if(sg) return sg.why;
   if(ps.length>COMBO_MAX) return 'A combo takes 6 picks at most';
-  if(ps.some(p=>p.key.startsWith('fut:'))) return "Futures can't go in a combo · remove them or place singles";
+  if(ps.some(p=>isFutKey(p.key))) return "Futures can't go in a combo · remove them or place singles";
   const g=ps.map(p=>p.key.split(':')[0]); if(new Set(g).size!==g.length) return 'One pick per game in a combo';
   return ''; }
 function comboDec(){ const sg=sgpSlip(); if(sg&&sg.r&&sg.r.price_dec) return sg.r.price_dec; return slip.picks.reduce((a,p)=>a*decOf(p.pending?p.pending.price:p.price),1); }
@@ -10499,16 +10548,32 @@ function seasonSetClockHook(){
 
 /* ---------- My bets ---------- */
 let BET_FILTER='all';
+/* S-5c : les paris de saison pris les semaines précédentes (ouverts ou réglés) — déjà dans le solde de départ de la
+   semaine (portefeuille reporté) : affichés à part, sans compter dans le solde, le P/L ni le taux de réussite d'ici */
+function carriedRows(t){
+  return (WAL.carried||[]).map(b=>{ const r=settle(b,t), st=r.st==='open'&&b.sst&&b.sst!=='open'?b.sst:r.st, ret=r.st==='open'&&b.sst&&b.sst!=='open'?b.sret:r.ret; return Object.assign({},b,{st,ret}); });
+}
+function carriedHTML(CR,t){
+  if(!CR.length) return '';
+  const tr=CR.map(r=>`<tr class="bt-${r.st}"><td class="tl bt-when">${r.swk?`Week ${r.swk}`:''}<small>${esc(dStr(r.pt))}</small></td>
+      <th scope="row" class="tl"><span class="bt-t">${esc(r.title)}</span><small>${esc(r.sub)} · ${esc(betContext(r,t))}</small></th>
+      <td>${fmtO(r.price)}</td><td>${money(r.stake)}</td><td><span class="bt-st ${r.st}">${ST_LAB[r.st]||r.st}</span></td>
+      <td class="bt-ret">${r.st==='open'?money(r2(r.stake*betDec(r))):money(r.ret)}${r.st==='open'?'<small>to return</small>':''}</td></tr>`).join('');
+  const open=CR.filter(r=>r.st==='open').length;
+  return `<div class="card bt-card bt-carried"><div class="card-h"><h2>Season futures from earlier weeks</h2><span class="label">${open} open · the stake left your balance the week you placed it; the winnings land when it settles</span></div>
+    <div class="st-scroll"><table class="tst bets"><thead><tr><th class="tl">Placed</th><th scope="col" class="tl">Bet</th><th>Odds</th><th>Stake</th><th>Result</th><th>Return</th></tr></thead><tbody>${tr}</tbody></table></div></div>`;
+}
 function renderBets(t){
   const el=document.getElementById('viewBets'), L=ledger(t);
   const rows=L.rows.filter(r=>BET_FILTER==='all'||(BET_FILTER==='open'?r.st==='open':r.st!=='open'));
   if(SERVER){ leaderboardLoad(false); histLoad(); }
-  const key='bets|'+BET_FILTER+'|'+L.rows.map(r=>r.id+r.st).join(',')+'|'+Math.floor(t/1e4)+'|'+CLOCK.demo+'|'+cashSig(L.rows,t)+'|'+(HIST.sel||'')+(HIST.data[HIST.sel]?1:0)+((HIST.list||[]).map(w=>w.week).join());
+  const CR=carriedRows(t);
+  const key='bets|'+BET_FILTER+'|'+CR.map(r=>r.id+r.st).join(',')+'|'+L.rows.map(r=>r.id+r.st).join(',')+'|'+Math.floor(t/1e4)+'|'+CLOCK.demo+'|'+cashSig(L.rows,t)+'|'+(HIST.sel||'')+(HIST.data[HIST.sel]?1:0)+((HIST.list||[]).map(w=>w.week).join());
   if(el._k===key) return; el._k=key;
   if(SERVER&&HIST.sel){ el.innerHTML=pastHTML(); return; }
   const hit=L.won+L.lost?Math.round(L.won/(L.won+L.lost)*100)+'%':'—';
   const sgn=v=>(v<0?MINUS:'+')+money(Math.abs(v));
-  const tr=rows.map(r=>{ const gid=r.key.startsWith('fut:')||r.legs?null:r.key.split(':')[0], s=gid&&SCHED_BY[gid], gs=s&&gStatus(s,t);
+  const tr=rows.map(r=>{ const gid=isFutKey(r.key)||r.legs?null:r.key.split(':')[0], s=gid&&SCHED_BY[gid], gs=s&&gStatus(s,t);
     const go= s&&gs!=='upcoming' ? `<button class="link" type="button" data-sched="${gid}">${gs==='live'?'Watch':'Replay'}</button>` : '';
     return `<tr class="bt-${r.st}"><td class="tl bt-when">${esc(dStr(r.pt))}<small>${esc(tStr(r.pt))}</small></td>
       <th scope="row" class="tl"><span class="bt-t">${esc(r.title)}</span><small>${esc(r.legs?betKind(r):r.sub)} · ${esc(betContext(r,t))}</small>${legsHTML(r,t)}</th>
@@ -10526,6 +10591,7 @@ function renderBets(t){
       ${rows.length?`<div class="st-scroll"><table class="tst bets"><thead><tr><th class="tl">Placed</th><th scope="col" class="tl">Bet</th><th>Odds</th><th>Stake</th><th>Result</th><th>Return</th><th aria-label="Game"></th></tr></thead><tbody>${tr}</tbody></table></div>`
         : `<div class="st-empty"><b>${L.rows.length?'Nothing in this filter':'No bets yet this week'}</b>${L.rows.length?'Switch the filter to see your other bets.':'Tap any price on the board, the schedule or the futures table, then place it from the slip.'}${L.rows.length?'':'<div><button class="chip-btn bt-go" type="button" data-view-go="live">Go to the board</button></div>'}</div>`}
     </div>
+    ${carriedHTML(CR,t)}
     ${SERVER?`<div class="card bt-card"><div class="card-h"><h2>Leaderboard</h2><div class="seg" role="tablist" aria-label="Leaderboard">${[['week',`${wkName()}`],['season','Season']].map(([k,l])=>`<button type="button" role="tab" data-lbscope="${k}" aria-selected="${LB.scope===k}">${l}</button>`).join('')}</div></div><div id="lbBox">${leaderboardHTML()}</div></div>`:''}
     <div class="card bt-rules"><span class="label">House rules</span><ul>
       <li>${SERVER&&WALLET_CARRY?`You start with $${BANKROLL.toLocaleString('en-US')}. Your balance carries over from one week to the next. Once it is empty and no bet is open, refill it with $${REFILL_AMT.toLocaleString('en-US')} from the wallet card.`:`$${BANKROLL.toLocaleString('en-US')} every Monday at 00:00 (Brussels). What is left of last week, and any bet still open, is lost at the reset.`}</li>
@@ -11184,7 +11250,7 @@ function fromServerBet(b){ return {id:b.id,key:b.key,price:amOf(b.price_dec),dec
   cash:b.cashed_at!=null?{at:b.cashed_at,amt:b.cashed_amt}:null}; }
 async function serverWalletLoad(){
   if(!PLAYER||!PLAYER.token){ WAL={bets:[]}; return; }
-  try{ const me=await api('/me?token='+encodeURIComponent(PLAYER.token)); PLAYER.name=me.name; PLAYER.account=!!me.account; PLAYER.fav_team=me.fav_team||null; PLAYER.season=me.season||null; lsSet(PLAYER_KEY,{token:PLAYER.token,name:PLAYER.name,account:PLAYER.account,fav_team:PLAYER.fav_team}); WALLET_BASE=me.base!=null?me.base:BANKROLL; WALLET_CARRY=!!me.carry; if(me.refill) REFILL_AMT=me.refill.amount; WAL={bets:me.bets.map(fromServerBet)}; markSeen(nowMs()); BET_SIG=''; renderSlip(); renderView(true); if(typeof bdAuto==='function') bdAuto(); }
+  try{ const me=await api('/me?token='+encodeURIComponent(PLAYER.token)); PLAYER.name=me.name; PLAYER.account=!!me.account; PLAYER.fav_team=me.fav_team||null; PLAYER.season=me.season||null; lsSet(PLAYER_KEY,{token:PLAYER.token,name:PLAYER.name,account:PLAYER.account,fav_team:PLAYER.fav_team}); WALLET_BASE=me.base!=null?me.base:BANKROLL; WALLET_CARRY=!!me.carry; if(me.refill) REFILL_AMT=me.refill.amount; WAL={bets:me.bets.map(fromServerBet),carried:(me.carried||[]).map(b=>Object.assign(fromServerBet(b),{sst:b.st,sret:b.ret,swk:b.season_week}))}; markSeen(nowMs()); BET_SIG=''; renderSlip(); renderView(true); if(typeof bdAuto==='function') bdAuto(); }
   catch(e){ if(e.status===401){ PLAYER=null; WAL={bets:[]}; WALLET_BASE=BANKROLL; try{ localStorage.removeItem(PLAYER_KEY); }catch(_){} BET_SIG=''; renderSlip(); renderView(true); } }
 }
 async function ensurePlayer(){
