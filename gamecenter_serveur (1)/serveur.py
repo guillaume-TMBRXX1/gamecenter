@@ -196,6 +196,8 @@ class Week:
         self.final = next((g for g in self.sched if g["phase"] == "ai_bowl"), None)
         self.last = max(self.sched, key=lambda g: g["end"]) if self.sched else None
         self.season = self.doc.get("season")             # saison de 28 jours : {number, week, start, …} ; None avant
+        if self.season and self.last is not None:        # le match de 02:00 du jeudi soir se joue le vendredi :
+            self.reset = max(self.reset, self.last["end"] + 60_000)   # la semaine dure jusqu'à sa fin
 
     def fini(self, t):
         """La semaine est-elle jouée à l'instant t ? Sa finale, ou son dernier match pour une semaine sans finale."""
@@ -496,6 +498,8 @@ def _assign_opens():
     for i, w in enumerate(ws):
         fin = ws[i - 1].final or ws[i - 1].last if i else None
         w.open = 0 if i == 0 else min(w.monday, (fin["end"] if fin else w.monday) + OPEN_AFTER_FINAL_MIN * 60 * 1000)
+        if i and ws[i - 1].season and fin:           # saison de 28 jours : après le match de 02:00 de la semaine d'avant
+            w.open = max(w.open, fin["end"] + OPEN_AFTER_FINAL_MIN * 60 * 1000)
 
 
 def current_week(t=None):

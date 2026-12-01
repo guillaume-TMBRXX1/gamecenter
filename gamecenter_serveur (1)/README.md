@@ -3992,6 +3992,22 @@ demi-finales et sa finale ne sont plus montrés (les paris déjà posés se règ
 - **À venir** (avant le 11/12) : « Season 1 · Week 2 », le classement de la saison sur le site, les textes du lundi (Front
   office, draft) passés au vendredi ; avant le 18/12 : pause et quarts ; avant le 25/12 : demi-finales, finale, hors-saison.
 
+### 138. Saison de 28 jours, S-3 : « Season 1 · Week 2 », la fin de semaine après le match de 02:00 (30/11/2026)
+
+`programme/Saison_28_jours_plan.md`. Avant le calcul de la semaine 2 (mercredi 09/12).
+
+- **Site** : `wkName()` (« Season 1 · Week 2 » dans une semaine de saison, « Week N » avant) à la place de « Week N » dans le
+  sélecteur, le direct, le calendrier, le classement, Ranking, Insights, My bets, les classements et l'historique ; la
+  semaine affichée va du vendredi au jeudi (`W_SHOW_END`) ; classement « After matchday N of 17 » (`matchday`) et « Division
+  winners and the next 4 best records reach the quarter-finals » ; textes du Front office, de la draft et de l'ouverture
+  des paris : « Friday » (`WK_DAY`) au lieu de « Monday », le jour du verrou (`LOCK_DAY`, mardi 23:30) au lieu de « Friday
+  23:30 ». Fin de semaine côté page (`WEEK_RESET`) : pas avant la fin de son dernier match.
+- **Serveur** : le match de 02:00 du jeudi soir (jour 7) se joue le vendredi ; une semaine de saison dure jusqu'à la fin de
+  son dernier match (`Week.reset`), et la suivante ouvre `OPEN_AFTER_FINAL_MIN` (30 min) après lui (`_assign_opens`) : avant,
+  la semaine 2 aurait ouvert le vendredi 00:00 et ce dernier match aurait disparu.
+- **Tests** : `test_saison28_serveur.py` (classe `DeuxSemainesDeSaison` : fin, ouverture, semaine en cours pendant le match
+  de 02:00) ; `test_front_office`, `test_draft`, `test_classement` inchangés.
+
 ### Annexe — `.github/workflows/semaine.yml`
 
 ```yaml
