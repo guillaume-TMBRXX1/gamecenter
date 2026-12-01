@@ -190,6 +190,7 @@ class TestDraftEte(unittest.TestCase):
             self.assertNotEqual(E2["joueurs"][a["id"]]["name"], E["joueurs"][a["id"]]["name"])
         self.assertEqual(len([m for m in r["retirements"] if m.get("summer")]), len(equipes))
         self.assertEqual(dv.controler(E2, unites), [])
+        self.assertEqual(dr.controle(r["draft"], E2), [])                 # le contrôle du notebook (12.2 sexdecies)
         self.assertEqual(len(faibles), len(equipes))
 
 

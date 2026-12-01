@@ -214,7 +214,7 @@ def appliquer(etat, annonces, choix, unites=None):
 
 def controle(annonces, etat_suivant):
     """Anomalies d'une semaine (vide = OK) : trois profils dans l'ordre, base du poste gardée par les trois, noms
-    distincts, titulaires seulement, place tenue par le prospect du coordinateur dans players_next_week."""
+    distincts, titulaires seulement (remplaçants du banc pour la draft d'été, S-5b), place tenue par le prospect du coordinateur dans players_next_week."""
     err, noms = [], []
     J = (etat_suivant or {}).get("joueurs") or {}
     for a in annonces or []:
@@ -234,8 +234,10 @@ def controle(annonces, etat_suivant):
         if j is None:
             err.append(f"{pid} : absent de players_next_week")
             continue
-        if j.get("banc"):
+        if j.get("banc") and not a.get("summer"):     # S-5b : la draft d'été remplace un remplaçant du banc
             err.append(f"{pid} : remplaçant annoncé (titulaires seulement)")
+        if a.get("summer") and not j.get("banc"):
+            err.append(f"{pid} : draft d'été sur un titulaire")
         if tuple(sorted(j["base"].items())) not in bases:
             err.append(f"{pid} : base du poste non gardée")
         coord = next(p for p in pr if p["profile"] == a["coordinator"])["player"]
