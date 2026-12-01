@@ -155,5 +155,44 @@ class TestQuota(unittest.TestCase):
         self.assertEqual(avancer(E, 1)[1][0]["retirements"], [])
 
 
+
+class TestDraftEte(unittest.TestCase):
+    """S-5b : au hors-saison, chaque franchise drafte une recrue qui remplace son plus faible remplaçant du banc ; la
+    moins bonne équipe reçoit le plus gros bonus de potentiel."""
+    def test_un_choix_par_franchise(self):
+        from moteur import draft as dr
+        L = ligue()
+        for x in L:
+            if x["id"].endswith("2"):
+                x["banc"] = "prospect"
+        E = dv.etat_initial(L)
+        for j in E["joueurs"].values():
+            j["age0"] = 25.0
+        equipes = sorted({j["team"] for j in E["joueurs"].values()})
+        faibles = {t: min((dv.ovr(dv.notes_effectives(j)), pid) for pid, j in E["joueurs"].items()
+                          if j["team"] == t and j.get("banc"))[1] for t in equipes}
+        dv.DRAFT_ETE = {"ordre": equipes, "bonus": 3.0}
+        try:
+            sj, se = stats_neutres(E)
+            E2, r = dv.semaine_suivante(E, sj, se, unites, index=4, recrues=NOMS, draft=dr.annonceur())
+        finally:
+            dv.DRAFT_ETE = None
+        ete = [a for a in r["draft"] if a.get("summer")]
+        self.assertEqual([a["team"] for a in ete], equipes)
+        self.assertEqual([a["pick"] for a in ete], list(range(1, len(equipes) + 1)))
+        self.assertEqual((ete[0]["bonus"], ete[-1]["bonus"]), (3.0, 0.0))
+        self.assertTrue(all(len(a["prospects"]) == 3 for a in ete))
+        # les places renouvelées : les remplaçants les plus faibles (le classement d'avant la progression de la semaine
+        # peut différer d'un cheveu : la place est bien sur le banc de la franchise)
+        for a in ete:
+            self.assertTrue(E["joueurs"][a["id"]].get("banc"))
+            self.assertEqual(E2["joueurs"][a["id"]]["banc"], E["joueurs"][a["id"]]["banc"])
+            self.assertNotEqual(E2["joueurs"][a["id"]]["name"], E["joueurs"][a["id"]]["name"])
+        self.assertEqual(len([m for m in r["retirements"] if m.get("summer")]), len(equipes))
+        self.assertEqual(dv.controler(E2, unites), [])
+        self.assertEqual(dr.controle(r["draft"], E2), [])                 # le contrôle du notebook (12.2 sexdecies)
+        self.assertEqual(len(faibles), len(equipes))
+
+
 if __name__ == "__main__":
     unittest.main()

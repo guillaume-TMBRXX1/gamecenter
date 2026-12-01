@@ -7,6 +7,9 @@
                coupe celle du lundi d'avant (passage aux saisons de 28 jours, 04/12/2026)
   Draft (S-5a) la draft d'une semaine de saison ouvre le dimanche 12:00 (verrou du mardi 23:30)
   News (S-5a) l'article « Front office » : retraites, recrues, choix des supporters
+  Playoffs (S-5b) quarts révélés après la journée 17, demi-finales et finale après leurs matchs ; rien d'à venir dans
+               « season » ; vote des playoffs ouvert après la journée 17 ; draft du hors-saison cachée jusqu'à la finale ;
+               la saison suivante ouvre le vendredi
   Site (S-4)   chaque match transmet sa journée (journee) et s'il est en vedette (featured)
   Générateur   le début de la semaine suivante : lundi + 7 jusqu'au 04/12, puis le vendredi ; --lundi accepte un vendredi
 
@@ -155,6 +158,132 @@ class DeuxSemainesDeSaison(unittest.TestCase):
             self.assertEqual(b.open, a.last["end"] + serveur.OPEN_AFTER_FINAL_MIN * 60_000)
             self.assertIs(serveur.current_week(a.last["ko"] + 60_000), a)  # pendant le match de 02:00 : la semaine 1
             self.assertIs(serveur.current_week(b.open + 1000), b)
+        finally:
+            serveur._WEEKS.clear()
+            serveur._WEEKS.update(sauve)
+            serveur._assign_opens()
+
+
+@unittest.skipUnless(serveur is not None and ts.SEMAINES, "serveur.py non importable ou pas de semaine")
+class Playoffs(unittest.TestCase):
+    """S-5b : semaine 3 (journée 17 puis quarts 1 et 4) et semaine 4 (demi-finales, Grande Finale, hors-saison), faites
+    à partir de la dernière semaine du dépôt (ses demi-finales deviennent les quarts, puis les demi-finales)."""
+    @classmethod
+    def setUpClass(cls):
+        src = ts.SEMAINES[-1]
+        cls.tmp = tempfile.mkdtemp(prefix="gc-s28po-")
+        with open(os.path.join(src, "week.json"), encoding="utf-8") as fh:
+            base = json.load(fh)
+        nreg = max(g["slot"] for g in base["schedule"] if g["phase"] == "regular")
+        seeds = [r["team"] for r in base["standings"][:8]]
+
+        def faire(nom, doc):
+            dst = os.path.join(cls.tmp, nom)
+            os.mkdir(dst)
+            os.symlink(os.path.join(src, "games"), os.path.join(dst, "games"))
+            with open(os.path.join(dst, "week.json"), "w", encoding="utf-8") as fh:
+                json.dump(doc, fh)
+            return serveur.Week(dst)
+        d3 = json.loads(json.dumps(base))
+        semis = [g for g in d3["schedule"] if g["phase"] == "semifinal"]
+        d3["schedule"] = [g for g in d3["schedule"] if g["phase"] == "regular" and g["slot"] == nreg] + semis
+        for g in d3["schedule"]:
+            g["journee"] = 17 if g["phase"] == "regular" else 21
+        for g, k in zip(semis, ("QF1", "QF4")):
+            g.update(phase="quarterfinal", playoff=k)
+        d3["standings_by_slot"] = [x for x in d3["standings_by_slot"] if x["after_slot"] == nreg]
+        d3["season"] = {"number": 1, "start": "2026-12-04", "week": 3, "days": list(range(15, 22)), "seeds": seeds,
+                        "playoffs": {"QF1": semis[0]["home"], "QF4": semis[1]["home"]}, "champion": None}
+        d3["fan_vote"] = dict(d3.get("fan_vote") or {"lever": "blitz", "week": "2026-12-25", "teams": {}},
+                              playoffs=True)
+        d3["fan_vote"]["teams"] = {a: {} for a in seeds}
+        d3["champion"] = d3["runner_up"] = None
+        cls.w3 = faire("week_2026-12-18", d3)
+        d4 = json.loads(json.dumps(base))
+        d4["week"]["start"] = "2026-12-25"
+        semis4 = [g for g in d4["schedule"] if g["phase"] == "semifinal"]
+        for g, k in zip(semis4, ("SF1", "SF2")):
+            g["playoff"] = k
+        fin = next(g for g in d4["schedule"] if g["phase"] == "ai_bowl")
+        fin["playoff"] = "FINAL"
+        d4["schedule"] = semis4 + [fin]
+        d4["season"] = {"number": 1, "start": "2026-12-04", "week": 4, "days": list(range(22, 29)), "seeds": seeds,
+                        "playoffs": {"QF1": "x", "SF1": semis4[0]["home"], "SF2": semis4[1]["home"],
+                                     "FINAL": d4["champion"]}, "champion": d4["champion"]}
+        d4["draft"] = {"announcements": [{"id": "X_WR1", "team": "AEG", "pos": "WR", "retired": "Old", "summer": True,
+                                          "pick": 1, "prospects": []}], "for_week": "2027-01-01"}
+        cls.w4 = faire("week_2026-12-25", d4)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def test_quarts_apres_la_journee_17(self):
+        w = self.w3
+        qf = next(g for g in w.sched if g.get("playoff") == "QF1")
+        fin_reg = max(g["end"] for g in w.reg)
+        self.assertEqual(w.reg_end(), fin_reg)
+        self.assertFalse(w.teams_known(qf, fin_reg - 1))
+        self.assertTrue(w.teams_known(qf, fin_reg))
+        avant = w.public_state(fin_reg - 1)
+        self.assertIsNone(avant["season"]["seeds"])                       # pas de têtes de série avant la fin
+        self.assertEqual(avant["season"]["playoffs"], {})
+        self.assertIsNone(next(g for g in avant["schedule"] if g["id"] == qf["id"])["home"])
+        apres = w.public_state(qf["end"])
+        self.assertEqual(len(apres["season"]["seeds"]), 8)
+        self.assertIn("QF1", apres["season"]["playoffs"])
+        self.assertEqual(next(g for g in apres["schedule"] if g["id"] == qf["id"])["playoff"], "QF1")
+
+    def test_vote_des_playoffs(self):
+        w = self.w3
+        sauve = dict(serveur._WEEKS)
+        try:
+            serveur._WEEKS.clear()
+            serveur._WEEKS.update({"w3": w})
+            serveur._assign_opens()
+            q = serveur.fans_question(w.reg[0]["ko"])
+            self.assertEqual(q["opens"], w.reg_end())
+        finally:
+            serveur._WEEKS.clear()
+            serveur._WEEKS.update(sauve)
+            serveur._assign_opens()
+
+    def test_semaine_de_la_finale(self):
+        w = self.w4
+        sf1 = next(g for g in w.sched if g.get("playoff") == "SF1")
+        fin = w.final
+        self.assertTrue(w.teams_known(sf1, sf1["ko"] - 10_000))           # ses quarts ont été joués la semaine d'avant
+        self.assertFalse(w.teams_known(fin, fin["ko"] - 10_000) and not all(
+            w.status(g, fin["ko"] - 10_000) == "final" for g in w.semis))
+        self.assertIsNone(w.public_state(fin["end"] - 1)["season"]["champion"])
+        self.assertEqual(w.public_state(fin["end"])["season"]["champion"], w.doc["champion"])
+        self.assertEqual(w.quote("fut:ai_bowl:" + w.doc["champion"], sf1["ko"] - 1)["locked"], "na")   # pas de futures
+        # le hors-saison : la draft cachée jusqu'à la fin de la finale, ouverte à ce moment-là
+        self.assertTrue(serveur._draft_cachee(w, fin["end"] - 1))
+        self.assertFalse(serveur._draft_cachee(w, fin["end"]))
+        o, f = serveur.draft_fenetre(w)
+        self.assertGreaterEqual(o, fin["end"])
+        self.assertEqual(f, w.lock)
+
+    def test_saison_2_le_vendredi(self):
+        """Après la finale du dimanche, la semaine suivante ouvre le vendredi (le hors-saison reste sur la semaine 4)."""
+        w4 = self.w4
+        dst = os.path.join(self.tmp, "week_2027-01-01")
+        os.mkdir(dst)
+        os.symlink(os.path.join(ts.SEMAINES[-1], "games"), os.path.join(dst, "games"))
+        d = json.loads(json.dumps(w4.doc))
+        d["week"]["start"] = "2099-01-01"
+        d["season"] = {"number": 2, "start": "2099-01-01", "week": 1}
+        with open(os.path.join(dst, "week.json"), "w", encoding="utf-8") as fh:
+            json.dump(d, fh)
+        w5 = serveur.Week(dst)
+        sauve = dict(serveur._WEEKS)
+        try:
+            serveur._WEEKS.clear()
+            serveur._WEEKS.update({"a": w4, "b": w5})
+            serveur._assign_opens()
+            self.assertEqual(w5.open, max(w5.monday, w4.final["end"] + serveur.OPEN_AFTER_FINAL_MIN * 60_000))
+            self.assertEqual(w5.open, w5.monday)
         finally:
             serveur._WEEKS.clear()
             serveur._WEEKS.update(sauve)

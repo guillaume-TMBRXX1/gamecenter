@@ -7695,7 +7695,7 @@ const S28=SW&&SW.season||null, WK_DAY=S28?'Friday':'Monday';
 const wkName=()=>S28?`Season ${S28.number} · Week ${S28.week}`:'Week '+SW.week.index;
 const W_SHOW_END=S28?Date.parse(SW.week.start+'T12:00:00Z')+6*864e5:W_END;
 const LOCK_DAY=SEASON?new Intl.DateTimeFormat('en-GB',{weekday:'long',timeZone:'Europe/Brussels'}).format(new Date(LOCK)):'Friday';
-const matchday=slot=>S28?(S28.days[0]-1+slot):slot;
+const matchday=slot=>S28?Math.min(17,S28.days[0]-1+slot):slot;
 /* S-4 (README section 139) : la saison de 28 jours sur le site. Un « jour de saison » (1 à 28) par date de Bruxelles, le
    match de 02:00 restant sur la journée de la veille ; 1-17 saison régulière (journée = jour), 18-20 pause, 21-22 quarts,
    23 demi-finales, 24 Grande Finale, 25-28 hors-saison (moteur/saison28.py). */
@@ -7723,6 +7723,7 @@ function gStatus(g,t){ return t<g.ko?'upcoming':t<g.end?'live':'final'; }
 function revealed(g,t){
   if(g.phase==='regular') return true;
   if(!g.home) return false;
+  if(S28&&SERVER) return true;          /* S-5b : le serveur ne transmet les équipes d'un match de playoffs qu'une fois connues */
   if(g.phase==='semifinal') return t>=LOCK;
   return SCHED.every(x=>x.phase!=='semifinal'||gStatus(x,t)==='final');
 }
@@ -7777,6 +7778,7 @@ function schName(g,side,t){ const n=teamLabel(g,side,t); return revealed(g,t)?`<
 function completedSlots(t){ let s=0; const n=Math.min(NSLOTS,SW.standings_by_slot.length);   /* tous les créneaux (23 à 24 équipes), jamais au-delà des classements reçus */
   for(let k=1;k<=n;k++){ if(SCHED.filter(g=>g.slot===k).every(g=>gStatus(g,t)==='final')) s=k; else break; } return s; }
 function standingsAt(t){
+  if(S28&&!NSLOTS&&SW.standings) return {table:SW.standings,slot:1};   /* S-5b : semaine 4, le classement final de la saison */
   const s=completedSlots(t);
   if(s>0) return {table:SW.standings_by_slot[s-1].table,slot:s};
   return {table:Object.keys(SW.teams).map((a,i)=>({rank:i+1,team:a,gp:0,w:0,l:0,t:0,pct:0,pf:0,pa:0,diff:0,home:'0-0-0',away:'0-0-0',streak:'',last5:'',tiebreak:null})),slot:0};
@@ -8216,9 +8218,9 @@ const NEWS_ON=!!(SERVER&&SERVER.news), NEWS_SEEN_KEY='gc-news-seen-v1';
 const NEWS={d:null,at:0,busy:false,open:null,filter:'all',seen:new Set((()=>{ const s=lsGet(NEWS_SEEN_KEY); return Array.isArray(s)?s:[]; })()),fresh:new Set(),msg:{}};
 const NEWS_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5h11.5v14a2 2 0 002 2H6.5A1.5 1.5 0 015 19z"/><path d="M16.5 9H19v9.5a2 2 0 01-2 2"/><path d="M8 8.5h5.5M8 12h5.5M8 15.5h3.5"/></svg>';
 const NEWS_KIND={upset:['Upset','k-ups'],ref:['Officiating','k-ref'],rivalry:['Rivalry','k-riv'],injury:['Injury report','k-inj'],
-  ats:['Against the spread','k-ats'],hot:['Form','k-form'],cold:['Falling short','k-down'],playoff:['Playoffs','k-ups'],brief:['Brief','k-down'],frontoffice:['Front office','k-fo']};
+  ats:['Against the spread','k-ats'],hot:['Form','k-form'],cold:['Falling short','k-down'],playoff:['Playoffs','k-ups'],brief:['Brief','k-down'],frontoffice:['Front office','k-fo'],season:['Season review','k-ups']};
 const NEWS_FILTERS=[['all','All'],...(S28?[['frontoffice','Front office']]:[]),['injury','Injuries'],['rivalry','Rivalries'],['ref','Officiating'],['trend','Spreads & form'],['mine','My team']];
-const newsMatch=(a,f)=>f==='all'||(f==='trend'?['ats','hot','cold'].includes(a.kind):f==='mine'?!!(PLAYER&&PLAYER.fav_team&&(a.teams||[]).includes(PLAYER.fav_team)):f==='injury'?(a.kind==='injury'||(a.kind==='brief'&&/^.*out \d+ weeks/.test(a.title))):a.kind===f);
+const newsMatch=(a,f)=>f==='all'||(f==='frontoffice'&&a.kind==='season')||(f==='trend'?['ats','hot','cold'].includes(a.kind):f==='mine'?!!(PLAYER&&PLAYER.fav_team&&(a.teams||[]).includes(PLAYER.fav_team)):f==='injury'?(a.kind==='injury'||(a.kind==='brief'&&/^.*out \d+ weeks/.test(a.title))):a.kind===f);
 function newsInit(){
   if(!NEWS_ON||document.getElementById('viewNews')) return;
   const live=document.querySelector('.rail-btn[data-view="live"]');
@@ -8283,6 +8285,7 @@ function nwVisual(a,big){
     return `<div class="nw-v nw-v-inj" data-tm="${esc(v.team)}"><span class="num">${v.number!=null?esc(v.number):esc(v.pos)}</span><div class="who"><span class="out">OUT · ${esc((v.part||'injury').toUpperCase())}</span><b>${esc(v.name)}</b><span>${esc(v.pos)} · ${esc(T.name||v.team)}</span><div class="wks" aria-label="${v.weeks} weeks out">${Array.from({length:Math.min(6,v.weeks)},()=>'<i class="o"></i>').join('')}<em>${v.weeks} week${v.weeks>1?'s':''}</em></div></div></div>`; }
   if(v.type==='rivalry'&&a.score){ const s=a.score, r=v.record;
     return `<div class="nw-v nw-v-riv"><div class="sd${s.as<s.hs?' l':''}"><span class="badge" data-tm="${s.away}">${esc((TEAMS[s.away]||{}).abbr||s.away)}</span><b>${s.as}</b></div><div class="mid"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 16.5V21M7 4h10v5a5 5 0 01-10 0zM17 5.5h2.5v1.5a3 3 0 01-3 3M7 5.5H4.5v1.5a3 3 0 003 3"/></svg><span>${esc(v.trophy)}</span>${r?`<small>Series ${r[s.away]||0}–${r[s.home]||0}${r.ties?'–'+r.ties:''}</small>`:''}</div><div class="sd${s.hs<s.as?' l':''}"><span class="badge" data-tm="${s.home}">${esc((TEAMS[s.home]||{}).abbr||s.home)}</span><b>${s.hs}</b></div></div>`; }
+  if(v.type==='final'&&a.score) return `<div class="nw-v nw-v-wp nw-v-fin">${nwScore(a.score)}<div class="nw-wp"><div class="l"><span>${esc(v.label||'Grand Final')}</span><b>${esc(TEAMS[v.champion]?TEAMS[v.champion].name:'')}</b></div></div></div>`;   /* S-5b */
   if(v.type==='moves') return `<div class="nw-v nw-v-mv">${v.rows.map(r=>`<div class="row"><span class="badge" data-tm="${esc(r.team)}">${esc((TEAMS[r.team]||{}).abbr||r.team)}</span><span class="mv-pos">${esc(r.pos||'')}</span><s>${esc(r.out||'')}</s><span class="ar">→</span><b>${esc(r.in||'')}</b><em>${r.by==='fans'?'Fans':''}</em></div>`).join('')}</div>`;   /* S-5a */
   if(v.type==='bars') return `<div class="nw-v nw-v-ats">${v.rows.map((r,i)=>{ const p=r.w/Math.max(1,r.w+r.l); return `<div class="row${i===v.rows.length-1?' bad':''}"><span>${nwTm(r.team)}</span><span class="nw-bar"><i style="width:${(p*100).toFixed(1)}%"></i><em></em></span><b>${r.w}–${r.l}</b></div>`; }).join('')}<div class="ax"><span></span><span>50% cover</span><span></span></div></div>`;
   if(v.type==='streak') return `<div class="nw-v nw-v-form ${a.kind==='cold'?'cold':''}"><div class="lbl"><span>This week, latest last</span><span>${nwTm(v.team)}</span></div><div class="strk">${v.seq.split('').map(c=>`<i class="${c}">${c}</i>`).join('')}</div><div class="big">${a.kind==='cold'?'L':'W'}${v.n}</div></div>`;
@@ -8316,7 +8319,7 @@ function renderArticle(el,a,t){
   el.innerHTML=`<div class="nw-art"><button class="nw-back" type="button" data-nw-back>← News</button>
   <article class="card ${k[1]}">${nwMeta(a)}<h1 class="nw-title">${esc(a.title)}</h1>
     <div class="nw-meta">${a.score?`${nwTm(a.score.away)} ${a.score.as} – ${a.score.hs} ${nwTm(a.score.home)}${a.score.ot?' (OT)':''}`:(a.teams||[]).map(nwTm).join(' ')} · ${esc(nwDay(a.day,t))} · ${a.week===SW.week.index?esc(wkName()):'Week '+esc(a.week)}</div>
-    <div class="fig">${nwVisual(a,true)}</div>
+    ${(()=>{ const v=nwVisual(a,true); return v?`<div class="fig">${v}</div>`:''; })()}
     <div class="cols"><div>${(a.body&&a.body.length?a.body:[a.dek]).map(p=>`<p class="txt">${esc(p)}</p>`).join('')}
       ${a.game?`<p class="txt"><a href="/games/${encodeURIComponent(a.game)}">Full game recap →</a></p>`:''}</div>
       <div class="side">${nwQuestion(a)}${(a.teams||[]).slice(0,2).map(x=>nwNext(x,t)).join('')}</div></div>
@@ -8535,19 +8538,20 @@ function s28Seeds(table){
    se reconnaît à son jour et son heure, avec son score et son replay */
 function s28Bracket(seeds,t){
   const bySeed=s=>(seeds.find(x=>x.seed===s)||{}).team, win={}, out={};
-  const real=(d,h)=>SCHED.find(g=>g.phase!=='regular'&&s28DayOf(g.ko)===d&&tStr(g.ko)===h);
+  const real=(d,h,k)=>SCHED.find(g=>g.playoff===k)||SCHED.find(g=>g.phase!=='regular'&&!g.playoff&&s28DayOf(g.ko)===d&&tStr(g.ko)===h);
   for(const [k,d,h,w] of S28_PO){
-    const g=real(d,h), sc=g?scoreAt(g,t):null, st=g?gStatus(g,t):'upcoming';
+    const g=real(d,h,k), sc=g?scoreAt(g,t):null, st=g?gStatus(g,t):'upcoming';
     let A,H;
     if(g&&revealed(g,t)){ A=g.away; H=g.home; }
     else if(typeof w[0]==='number'){ H=bySeed(w[0]); A=bySeed(w[1]); }
     else { H=win[w[0]]; A=win[w[1]]; }
     if(g&&st==='final'&&sc&&sc.home!==sc.away) win[k]=sc.home>sc.away?g.home:g.away;
+    else if(!g&&S28.playoffs&&S28.playoffs[k]) win[k]=S28.playoffs[k];      /* joué la semaine d'avant */
     const seedOf=a=>{ const x=seeds.find(y=>y.team===a); return x&&x.seed; };
     const line=(a,side,lab)=>`<div class="bk-t${win[k]&&win[k]===a?' win':''}"><span>${a?`<i class="bk-s">${seedOf(a)||''}</i>${esc(TEAMS[a].name)}`:`<em>${esc(lab)}</em>`}</span><b>${sc&&st!=='upcoming'?sc[side]:''}</b></div>`;
     const lab=typeof w[0]==='number'?null:w.map(x=>'Winner '+x.replace('QF','QF ').replace('SF','SF '));
     out[k]=`<div class="bk-g${k==='FINAL'?' bk-final':''}"><div class="bk-h"><span class="label">${k==='FINAL'?'Grand Final':k.replace(/(\d)/,' $1')}</span><span class="bk-when">${esc(s28When(d,h))}</span></div>
-      ${A||H?line(A,'away','')+line(H,'home',''):line(null,'home',lab[0])+line(null,'away',lab[1])}${g&&st!=='upcoming'?`<button class="link" type="button" data-sched="${g.id}">${st==='live'?'Watch live →':'Replay →'}</button>`:''}</div>`;
+      ${A||H?line(A,'away',lab?lab[1]:'')+line(H,'home',lab?lab[0]:''):line(null,'home',lab[0])+line(null,'away',lab[1])}${g&&st!=='upcoming'?`<button class="link" type="button" data-sched="${g.id}">${st==='live'?'Watch live →':'Replay →'}</button>`:''}</div>`;
   }
   return `<div class="bk8"><div class="bk-col"><span class="bk-cap">Quarter-finals</span>${out.QF1}${out.QF4}${out.QF2}${out.QF3}</div>
     <div class="bk-col"><span class="bk-cap">Semi-finals</span>${out.SF1}${out.SF2}</div><div class="bk-col"><span class="bk-cap">Grand Final</span>${out.FINAL}</div></div>`;
@@ -8850,6 +8854,8 @@ function foReasonText(why,F){
   const fav=F&&F.team, T=fav&&SW.teams[fav]?SW.teams[fav].name:fav;
   return {account_required:'Create an account (Settings) to vote for your team.',no_team:'Pick your team first.',
     unknown_team:`${T||'Your team'} is not in this week's question.`,
+    playoffs_soon:`This week the fans of the eight playoff teams set the game plan for the playoffs. The vote opens after matchday 17${F&&F.opens_at?', '+foClose(Date.parse(F.opens_at),true):''}, once the qualifiers are known.`,
+    not_qualified:`${T||'Your team'} did not reach the playoffs: only the fans of the eight qualifiers vote this week. Your next vote opens with the off-season.`,
     team_changed:`You picked ${T} this week: your vote counts from ${WK_DAY}.`}[why]||'';
 }
 /* ----- the vote (screen validated on the iPad) ----- */
@@ -8865,10 +8871,10 @@ function foQuestionHTML(F,fav,t){
     :`<p class="fo-sec">${esc(T.name)} ${esc(I.on||'')} this week</p><p class="fo-foot">The numbers appear after the first game of the week.</p>`;
   const label=!mine?'Cast my vote':sel&&sel!==mine?'Change my vote':'Vote cast';
   const msg=FO_MSG==='ok'?'<p class="fo-msg ok" role="status">Vote saved. You can change it until the vote closes.</p>':FO_MSG?`<p class="fo-msg" role="alert">${esc(FO_MSG)}</p>`:'';
-  return `<div class="card fo-main" data-fo="question"><div class="fo-top"><span class="fo-eyebrow">Fan vote · for week ${q.index}</span>
+  return `<div class="card fo-main" data-fo="question"><div class="fo-top"><span class="fo-eyebrow">${F.playoffs?'Fan vote · the playoff game plan':q.new_season?`Fan vote · opens Season ${q.new_season}`:`Fan vote · for week ${q.index}`}</span>
       <span class="fo-close${F.open?'':' off'}" data-fo="closes">${F.open?`<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg>Closes ${esc(foClose(end))} · ${foLeft(end-t)}`:'Voting closed'}</span></div>
     <h2 class="fo-title">${esc(foTxt(I.head||q.question,fav,q.side))}</h2>
-    <p class="fo-sub">Applies to every ${esc(T.name)} game of week ${q.index}, within the team’s identity: on the field, the coordinator still reads the score, the clock and the distance.</p>
+    <p class="fo-sub">Applies to every ${esc(T.name)} ${F.playoffs?`playoff game from ${WK_DAY} (quarter-finals 2 and 3, semi-finals, Grand Final)`:`game of week ${q.index}`}, within the team’s identity: on the field, the coordinator still reads the score, the clock and the distance.</p>
     <div class="fo-opts" role="radiogroup" aria-label="${esc(q.question||'')}">${opts}</div>
     ${tiles}
     ${F.reason?`<p class="fo-msg" role="note">${esc(foReasonText(F.reason,F))}</p>`:''}
@@ -8997,6 +9003,11 @@ function drBars(r,iq,cls){
 }
 function drRetiredHTML(a,fav,done){
   const T=SW.teams[fav]||{name:fav};
+  if(a.summer) return `<div class="card dr-card dr-old"><span class="dr-final">Pick #${a.pick} · bench spot</span><h3>${esc(a.retired)}</h3>
+    <p class="dr-sub">${esc(a.pos)} · ${a.age} years · backup</p>
+    <div class="dr-nums"><div><span>OVR</span><b>${a.ovr}</b></div><div><span>Draft order</span><b>#${a.pick} of 24</b></div></div>
+    ${drBars(a.ratings,a.iq)}
+    ${done?'':`<p class="dr-note">Makes way on the bench for the ${esc(T.name)}’ pick in the new-season draft. The worst records pick first and get the higher ceilings.</p>`}</div>`;   /* S-5b */
   return `<div class="card dr-card dr-old"><span class="dr-final">Final season</span><h3>${esc(a.retired)}</h3>
     <p class="dr-sub">${esc(a.pos)} · ${a.age} years</p>
     <div class="dr-nums"><div><span>OVR</span><b>${a.ovr}</b></div>${a.seasons?`<div><span>With the ${esc(T.name)}</span><b>${a.seasons} season${a.seasons===1?'':'s'}</b></div>`:''}</div>
@@ -9054,12 +9065,12 @@ function renderDraft(fav,t){
   if(DR.phase==='announced'){
     const day=foClose(o,true).replace(/ \d\d:\d\d$/,''), dm=new Date(o).toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:FO_TZ()});
     head=`<div class="dr-hero"><div><p class="dr-eye">Draft day · ${esc(day)} ${esc(dm)} · ${esc(tStr(o))} → ${esc(tStr(c))}</p>
-      <h2>${one?`Who replaces ${esc(a0.retired)}?`:`Who replaces ${esc(drNames(ds))}?`}</h2>
+      <h2>${ds.every(a=>a.summer)?`Season draft · pick #${a0.pick}: who joins the ${esc(T.name)}?`:one?`Who replaces ${esc(a0.retired)}?`:`Who replaces ${esc(drNames(ds.filter(a=>!a.summer)))}${ds.some(a=>a.summer)?' and makes the season draft pick':''}?`}</h2>
       <p>${one?`After ${a0.seasons?`${a0.seasons} season${a0.seasons===1?'':'s'} with the ${esc(T.name)}`:`his career`}, the ${esc(DR_POS[a0.pos]||a0.pos)} retires at the end of the week. On draft day, ${esc(T.name)} fans pick his successor among three prospects.`:`${ds.length} ${esc(T.name)} starters retire at the end of the week. On draft day, the fans pick each successor among three prospects.`} A draft only happens when a player retires.</p></div>
       <div class="dr-hside"><span class="dr-eye">Opens in</span>${drCountHTML(o-t)}${drRemindBtn()}</div></div>`;
   } else if(DR.phase==='open'){
     head=`<div class="fo-top dr-head"><div><p class="fo-eyebrow">Draft day · open now</p><h2 class="fo-hero">${one?`Pick ${esc(a0.retired)}’s successor`:`Pick the successors of ${esc(drNames(ds))}`}</h2></div>
-      <span class="fo-close"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg>Closes tonight ${esc(tStr(c))} · ${foLeft(c-t)}</span></div>`;
+      <span class="fo-close"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg>Closes ${c-t<20*36e5?'tonight '+esc(tStr(c)):esc(foClose(c,true))} · ${foLeft(c-t)}</span></div>`;
   } else {
     head=`<div class="dr-head"><p class="fo-eyebrow">Draft · closed</p><h2 class="fo-hero">The ${esc(T.name)} fans have picked</h2></div>`;
   }

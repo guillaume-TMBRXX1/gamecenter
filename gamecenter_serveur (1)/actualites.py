@@ -436,18 +436,22 @@ def front_office(doc, prev, at, week):
     tous les départs, banc compris). Rien de la semaine qui commence : seulement ce qui est décidé à son ouverture."""
     teams = doc.get("teams") or {}
     s = doc.get("season") or {}
-    dr = [x for x in doc.get("drafted") or [] if x.get("team")]
-    ret = list(((prev or {}).get("progression") or {}).get("retirements") or [])
-    ids = {x.get("id") for x in dr}
+    tous = [x for x in doc.get("drafted") or [] if x.get("team")]
+    ete = sorted((x for x in tous if x.get("summer")), key=lambda x: x.get("pick") or 99)    # S-5b : draft d'été
+    dr = [x for x in tous if not x.get("summer")]
+    ret = [m for m in ((prev or {}).get("progression") or {}).get("retirements") or [] if not m.get("summer")]
+    ids = {x.get("id") for x in tous}
     autres = [m for m in ret if m.get("id") not in ids]
     f = doc.get("fans") or {}
     ap = {a: r for a, r in (f.get("applied") or {}).items() if r.get("source") == "fans"}
-    if not dr and not autres and not ap:
+    if not dr and not autres and not ap and not ete:
         return None
     n = len(dr) + len(autres)
     titre = (f"{n} retirement{'s' if n != 1 else ''}, {len(dr)} rookie{'s' if len(dr) != 1 else ''} drafted"
              if n else "No retirement this week") + (f" · fans set the plan for {len(ap)} team{'s' if len(ap) != 1 else ''}"
                                                        if ap else "")
+    if ete:
+        titre = f"Season {s.get('number')} draft: {len(ete)} picks" + (f", {n} retirements" if n else "")
     corps = []
     for x in sorted(dr, key=lambda x: (x["team"], x.get("pos", ""))):
         qui = "the fans" + (f" ({x.get('votes')} votes)" if x.get("votes") else "") if x.get("source") == "fans" \
@@ -455,6 +459,11 @@ def front_office(doc, prev, at, week):
         corps.append(f"{_nom(teams, x['team'])}: {x.get('retired', 'a starter')} ({POSTES.get(x.get('pos'), x.get('pos'))}) "
                      f"retires. {x.get('name', 'A rookie')} takes his place, a “{PROFILS.get(x.get('profile'), x.get('profile'))}” "
                      f"prospect picked by {qui}.")
+    for x in ete:
+        qui = "the fans" if x.get("source") == "fans" else "the coordinators"
+        corps.append(f"Pick #{x.get('pick')} · {_nom(teams, x['team'])}: {x.get('name', 'A rookie')}, a "
+                     f"“{PROFILS.get(x.get('profile'), x.get('profile'))}” prospect picked by {qui}, takes "
+                     f"{x.get('retired')}’s spot on the bench ({POSTES.get(x.get('pos'), x.get('pos'))}).")
     for m in sorted(autres, key=lambda m: (m.get("team", ""), m.get("pos", ""))):
         corps.append(f"{_nom(teams, m.get('team'))}: {m.get('retired')} ({POSTES.get(m.get('pos'), m.get('pos'))}, "
                      f"{m.get('age')}) retires; rookie {m.get('rookie')} joins the roster.")
@@ -463,12 +472,68 @@ def front_office(doc, prev, at, week):
             f"{_nom(teams, a)} go with “{_option(f.get('lever'), r.get('choice'))}”" for a, r in sorted(ap.items())) + ".")
     elif f.get("applied"):
         corps.append(f"Fans’ vote · {f.get('label', '')}: no vote reached the threshold, the coordinators keep their call.")
-    tms = sorted({x["team"] for x in dr} | {m.get("team") for m in autres if m.get("team")} | set(ap))
+    tms = sorted({x["team"] for x in tous} | {m.get("team") for m in autres if m.get("team")} | set(ap))
     lignes = [{"team": x["team"], "out": x.get("retired"), "in": x.get("name"), "pos": x.get("pos"),
-               "by": "fans" if x.get("source") == "fans" else "coach"} for x in dr][:4]
+               "by": "fans" if x.get("source") == "fans" else "coach"} for x in (dr + ete)][:4]
     deb = (f"Season {s.get('number')} · Week {s.get('week')} opens with "
-           if s else "The week opens with ") + (f"{n} new face{'s' if n != 1 else ''} on the rosters." if n else
-                                                 "the fans’ plans in force.")
+           if s else "The week opens with ") + (f"{n + len(ete)} new face{'s' if n + len(ete) != 1 else ''} on the rosters."
+                                                 if n + len(ete) else "the fans’ plans in force.")
     return _article(f"fo-{doc.get('week', {}).get('start')}", "frontoffice", at, week, kicker="Front office",
                     title=titre, dek=deb, body=corps, teams=tms, impact=6,
                     visual={"type": "moves", "rows": lignes} if lignes else None)
+
+
+# ------------------------------------------------------------------ S-5b : le bilan de la saison
+def bilan_saison(semaines, teams, at, week):
+    """L'article « Season review » à la fin de la Grande Finale (S-5b). semaines : les week.json de la saison, dans
+    l'ordre (le dernier porte la finale). Champion, finale, meilleur bilan, leaders de la saison régulière (stats
+    additionnées sur les semaines), retraités de la vague du hors-saison (week.json → draft de la semaine de la finale)."""
+    if not semaines:
+        return None
+    der = semaines[-1]
+    s = der.get("season") or {}
+    fin = next((g for g in der.get("schedule") or [] if g.get("phase") == "ai_bowl" and g.get("result")), None)
+    if not fin:
+        return None
+    r = fin["result"]
+    champ, perd = (fin["home"], fin["away"]) if r["home"] > r["away"] else (fin["away"], fin["home"])
+    sc = f"{max(r['home'], r['away'])}–{min(r['home'], r['away'])}"
+    table = der.get("standings") or []
+    tot = {}
+    for d in semaines:
+        for p in ((d.get("stats") or {}).get("regular_season") or {}).get("players") or []:
+            x = tot.setdefault(p["id"], {"name": p.get("name"), "team": p.get("team"), "pos": p.get("pos")})
+            for k in ("pass_yds", "pass_td", "rush_yds", "rush_td", "rec_yds", "rec_td", "sacks", "def_int"):
+                x[k] = x.get(k, 0) + (p.get(k) or 0)
+            x["name"], x["team"] = p.get("name") or x["name"], p.get("team") or x["team"]
+
+    def chef(k):
+        return max(tot.values(), key=lambda x: x.get(k, 0), default=None)
+    corps = [f"The {_nom(teams, champ)} are the Season {s.get('number')} champions: they beat the {_nom(teams, perd)} "
+             f"{sc}{' in overtime' if r.get('overtime') else ''} in the Grand Final."]
+    if table:
+        b = table[0]
+        corps.append(f"Best regular season: {_nom(teams, b['team'])}, {b['w']}-{b['l']}{('-' + str(b['t'])) if b.get('t') else ''}.")
+    lignes = []
+    for k, lab, unite in (("pass_yds", "passing", "yards"), ("rush_yds", "rushing", "yards"), ("rec_yds", "receiving", "yards"),
+                          ("sacks", "sacks", "sacks")):
+        c = chef(k)
+        if c and c.get(k):
+            v = round(c[k], 1) if k == "sacks" else int(c[k])
+            lignes.append(f"{lab}: {c['name']} ({_nom(teams, c['team'])}), {v} {unite}")
+    if lignes:
+        corps.append("Season leaders — " + "; ".join(lignes) + ".")
+    vague = [a for a in ((der.get("draft") or {}).get("announcements") or []) if not a.get("summer")]
+    if vague:
+        vv = sorted(vague, key=lambda a: -(a.get("seasons") or 0))[:5]
+        corps.append(f"{len(vague)} starters retire this off-season, among them " + ", ".join(
+            f"{a['retired']} ({_nom(teams, a['team'])}, {a.get('seasons') or 0} seasons)" for a in vv) + ".")
+    corps.append(f"Draft, retirements and the fans’ first vote of Season {(s.get('number') or 0) + 1} are open until "
+                 "Tuesday 23:30; the new season starts on Friday.")
+    return _article(f"season-{s.get('number')}", "season", at, week, kicker="Season review",
+                    title=f"Season {s.get('number')}: the {_nom(teams, champ)} are champions",
+                    dek=f"{_nom(teams, champ)} {sc} {_nom(teams, perd)} in the Grand Final · the season in numbers.",
+                    body=corps, teams=[champ, perd], impact=9, game=fin.get("id"),
+                    visual={"type": "final", "label": f"Season {s.get('number')} champions", "champion": champ},
+                    score={"home": fin["home"], "away": fin["away"], "hs": r["home"], "as": r["away"],
+                           "ot": bool(r.get("overtime"))})

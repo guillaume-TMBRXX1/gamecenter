@@ -244,9 +244,43 @@ class Week:
     def teams_known(self, g, t):
         if g["phase"] == "regular":
             return True
+        if self.season and g.get("playoff"):          # S-5b : playoffs à 8 d'une saison de 28 jours
+            return self.s28_known(g, t)
         if g["phase"] == "semifinal":
             return t >= self.lock
         return all(self.status(s, t) == "final" for s in self.semis)
+
+    def reg_end(self):
+        """Fin de la saison régulière dans cette semaine (dernier match de la journée 17), ou None."""
+        j17 = [g for g in self.reg if g.get("journee") == 17]
+        return max(g["end"] for g in j17) if j17 else None
+
+    def s28_known(self, g, t):
+        """Un match de playoffs (saison de 28 jours) a ses équipes connues quand ce dont il dépend est joué : un quart,
+        la fin de la saison régulière (journée 17) si elle est dans cette semaine ; une demi-finale ou la finale, les
+        matchs dont elle reçoit les vainqueurs s'ils sont dans cette semaine (sinon : joués la semaine d'avant)."""
+        qui = next((q for c, _j, _h, q in _s28.PLAYOFFS if c == g["playoff"]), None)
+        if qui is None:
+            return all(self.status(x, t) == "final" for x in self.reg)
+        if isinstance(qui[0], int):
+            return all(self.status(x, t) == "final" for x in self.reg)
+        dep = [x for x in self.sched if x.get("playoff") in qui]
+        return all(self.status(x, t) == "final" for x in dep)
+
+    def public_season(self, t):
+        """Le bloc « season » sans rien d'à venir (S-5b) : têtes de série après la saison régulière, vainqueurs des
+        playoffs déjà joués, champion après la finale."""
+        s = self.doc.get("season")
+        if not s:
+            return None
+        out = {k: v for k, v in s.items() if k not in ("seeds", "playoffs", "champion")}
+        reg_fini = all(self.status(x, t) == "final" for x in self.reg)
+        out["seeds"] = s.get("seeds") if reg_fini else None
+        ici = {x.get("playoff"): x for x in self.sched if x.get("playoff")}
+        out["playoffs"] = {k: v for k, v in (s.get("playoffs") or {}).items()
+                           if k not in ici or self.status(ici[k], t) == "final"}
+        out["champion"] = s.get("champion") if "FINAL" in out["playoffs"] else None
+        return out
 
     def completed_slots(self, t):
         s = 0
@@ -263,7 +297,7 @@ class Week:
     def public_game(self, g, t):
         st, known = self.status(g, t), self.teams_known(g, t)
         out = {k: g[k] for k in ("id", "phase", "slot", "kickoff", "feed")}
-        out.update({k: g[k] for k in ("journee", "featured") if k in g})   # S-4 : journée et vedette (saison de 28 jours)
+        out.update({k: g[k] for k in ("journee", "featured", "playoff") if k in g})   # S-4 / S-5b : journée, vedette, match du tableau
         out.update(home=g["home"] if known else None, away=g["away"] if known else None,
                    odds=g.get("odds") if known else None, status=st)
         if st == "final":
@@ -298,7 +332,7 @@ class Week:
                "standings_by_slot": d["standings_by_slot"][:cs],
                "futures": [f for f in d["futures"] if f["after_slot"] <= cs],
                "standings": None, "seeds": None, "champion": None, "runner_up": None,
-               "season": d.get("season")}             # saison de 28 jours : {number, week, start} ; None avant
+               "season": self.public_season(t)}       # saison de 28 jours : {number, week, start, …} ; None avant
         if d.get("injuries"):                       # étape 7.4 : le rapport d'avant les cotes (pas les blessures à venir)
             out["injuries"] = {k: d["injuries"].get(k) for k in ("model", "published", "out", "signings")}
             by = {g["id"]: g for g in self.sched}
@@ -331,7 +365,7 @@ class Week:
             if len(k) != 3 or k[1] not in ("regular_season", "reach_final", "ai_bowl") or k[2] not in self.doc["teams"]:
                 return None
             m, a = k[1], k[2]
-            if self.final is None or not self.semis:     # semaine sans playoffs (saison de 28 jours) : pas de futures
+            if self.season or self.final is None or not self.semis:   # saison de 28 jours : les paris de saison (sfut)
                 return {"price_dec": None, "line": None, "locked": "na"}
             cs = self.completed_slots(t)
             snap = next((f for f in reversed(self.doc["futures"]) if f["after_slot"] <= cs), self.doc["futures"][0])
@@ -384,7 +418,7 @@ class Week:
             return sfut_settle(k, self, t)
         if k[0] == "fut":
             m, a = k[1], k[2]
-            if self.final is None or not self.semis:     # semaine sans playoffs : aucun futures n'a pu être pris
+            if self.season or self.final is None or not self.semis:   # aucun futures n'a pu être pris
                 return "push", 0
             if m == "regular_season":
                 at = max(g["end"] for g in self.reg)
@@ -652,8 +686,9 @@ def _assign_opens():
     for i, w in enumerate(ws):
         fin = ws[i - 1].final or ws[i - 1].last if i else None
         w.open = 0 if i == 0 else min(w.monday, (fin["end"] if fin else w.monday) + OPEN_AFTER_FINAL_MIN * 60 * 1000)
-        if i and ws[i - 1].season and fin:           # saison de 28 jours : après le match de 02:00 de la semaine d'avant
-            w.open = max(w.open, fin["end"] + OPEN_AFTER_FINAL_MIN * 60 * 1000)
+        if i and ws[i - 1].season and fin:           # saison de 28 jours : après le match de 02:00 de la semaine d'avant,
+            w.open = max(w.open, w.monday, fin["end"] + OPEN_AFTER_FINAL_MIN * 60 * 1000)   # et pas avant son vendredi
+            # (S-5b : après la Grande Finale du dimanche, le hors-saison reste sur la semaine 4 jusqu'au vendredi)
 
 
 def current_week(t=None):
@@ -2608,7 +2643,9 @@ def fans_question(t=None):
     fv = w.doc.get("fan_vote") if w else None
     if not fv or not fv.get("lever") or not fv.get("week"):
         return None
-    return {"week": w, "fan_vote": fv, "lock": w.lock, "monday": w.monday}
+    # S-5b : le vote du plan de jeu des playoffs (8 qualifiés) s'ouvre à la fin de la journée 17
+    opens = (w.reg_end() or 0) if fv.get("playoffs") else 0
+    return {"week": w, "fan_vote": fv, "lock": w.lock, "monday": w.monday, "opens": opens}
 
 
 def fans_counts(week, team=None):
@@ -2672,7 +2709,8 @@ def _closed_vote(t):
 
 
 def _fans_question_public(fv, team=None):
-    out = {k: fv.get(k) for k in ("week", "index", "lever", "label", "question", "side", "setting", "options")}
+    out = {k: fv.get(k) for k in ("week", "index", "lever", "label", "question", "side", "setting", "options",
+                                  "playoffs", "new_season")}       # S-5b : vote des playoffs, de la saison suivante
     if team:
         out["team"] = dict((fv.get("teams") or {}).get(team) or {}, abbr=team)
     return out
@@ -2748,9 +2786,13 @@ def api_fans(token: str = ""):
     fv = q["fan_vote"]
     closed = t >= q["lock"]
     why = _fans_eligible(p, q)
-    out.update(open=not closed, closed=closed, closes_at=_iso(q["lock"]), reason=why,
-               question=_fans_question_public(fv, team if team in (fv.get("teams") or {}) else None))
-    if team in (fv.get("teams") or {}) and fv["lever"] in _fo.MESURE:   # FO-4 : les chiffres de la semaine
+    tot = bool(q.get("opens")) and t < q["opens"]   # S-5b : vote des playoffs, qualifiés pas encore connus
+    if fv.get("playoffs") and not tot and why == "unknown_team":
+        why = "not_qualified"
+    out.update(open=not closed and not tot, closed=closed, closes_at=_iso(q["lock"]), reason="playoffs_soon" if tot else why,
+               playoffs=bool(fv.get("playoffs")), opens_at=_iso(q["opens"]) if q.get("opens") else None,
+               question=_fans_question_public(fv, team if team in (fv.get("teams") or {}) and not tot else None))
+    if team in (fv.get("teams") or {}) and not tot and fv["lever"] in _fo.MESURE:   # FO-4 : les chiffres de la semaine
         c = fans_chiffres(q["week"], t, fv["lever"])
         st = c["teams"].get(team) or {"value": None, "games": 0, "counts": None}
         out["stats"] = dict(st, league=c["league"],
@@ -2779,6 +2821,8 @@ async def api_fans_vote(req: Request):
         raise HTTPException(409, "no_question")
     if t >= q["lock"]:
         raise HTTPException(409, "vote_closed")
+    if q.get("opens") and t < q["opens"]:
+        raise HTTPException(409, "vote_not_open")      # S-5b : le vote des playoffs s'ouvre après la journée 17
     why = _fans_eligible(p, q)
     if why:
         raise HTTPException(403 if why == "account_required" else 409, why)
@@ -2895,6 +2939,9 @@ def draft_fenetre(w):
     j = datetime.fromtimestamp(w.lock / 1000, TZ)
     if getattr(w, "season", None):
         j = (j - timedelta(days=DRAFT_JOURS_AVANT_S28))
+        if w.final is not None:                       # S-5b : semaine de la finale : la draft s'ouvre à la fin de la finale
+            o = j.replace(hour=DRAFT_OUVERTURE[0], minute=DRAFT_OUVERTURE[1], second=0, microsecond=0)
+            return max(int(o.timestamp() * 1000), w.final["end"]), w.lock
     o = j.replace(hour=DRAFT_OUVERTURE[0], minute=DRAFT_OUVERTURE[1], second=0, microsecond=0)
     return int(o.timestamp() * 1000), w.lock
 
@@ -2908,7 +2955,15 @@ def draft_semaine(t=None):
     """(semaine en cours, annonces, lundi où les prospects arrivent)."""
     w = current_week(t)
     d = (w.doc.get("draft") or {}) if w else {}
+    if w and _draft_cachee(w, now_ms() if t is None else t):   # S-5b : le hors-saison se révèle après la finale
+        return w, [], d.get("for_week")
     return w, list(d.get("announcements") or []), d.get("for_week")
+
+
+def _draft_cachee(w, t):
+    """S-5b : la semaine 4 d'une saison (Grande Finale) garde sa draft (la vague du hors-saison, la draft d'été)
+    cachée jusqu'à la fin de la finale."""
+    return bool(w.season and w.final is not None and t < w.final["end"])
 
 
 def draft_counts(week, pid):
@@ -2929,7 +2984,8 @@ def draft_result(a, counts):
 
 def _draft_public(a, phase, counts=None):
     """Une annonce telle que le site la voit : avant l'ouverture, les profils seulement (ni noms ni notes)."""
-    out = {k: a.get(k) for k in ("id", "team", "pos", "retired", "age", "ovr", "seasons", "ratings", "iq", "week")}
+    out = {k: a.get(k) for k in ("id", "team", "pos", "retired", "age", "ovr", "seasons", "ratings", "iq", "week",
+                                 "summer", "pick", "bench", "early")}   # S-5a/S-5b : départ avancé, draft d'été
     if phase == "announced":
         out["prospects"] = [{"profile": p["profile"], "label": p["label"]} for p in a.get("prospects") or []]
     else:
@@ -5088,7 +5144,8 @@ def _news_semaine(w, t):
     jeux = [g for g in w.sched if w.status(g, t) == "final" and w.teams_known(g, t)]
     fini = {g["id"] for g in jeux}
     bl = [x for x in ((w.doc.get("injuries") or {}).get("in_week") or []) if x.get("game") in fini]
-    cle = (w.folder, len(jeux), len(bl), rivalites_on(), bool(w.season and t >= w.open))
+    cle = (w.folder, len(jeux), len(bl), rivalites_on(), bool(w.season and t >= w.open),
+           bool(w.season and _draft_cachee(w, t)))
     arts = _NEWS_CACHE.get(cle)
     if arts is None:
         def serie(a, b, avant):
@@ -5100,6 +5157,11 @@ def _news_semaine(w, t):
             fo = _news.front_office(w.doc, _semaine_avant(w), max(w.open, w.monday), w.doc["week"]["index"])
             if fo:
                 arts = sorted(arts + [fo], key=lambda a: (a["day"], a["impact"], a["at"]), reverse=True)
+        if w.season and w.final is not None and w.status(w.final, t) == "final":   # S-5b : le bilan de la saison
+            docs = [x.doc for x in _semaines_saison(w.season.get("number")) if x.monday <= w.monday]
+            bs = _news.bilan_saison(docs, w.doc["teams"], w.final["end"], w.doc["week"]["index"])
+            if bs:
+                arts = sorted(arts + [bs], key=lambda a: (a["day"], a["impact"], a["at"]), reverse=True)
         for k in [k for k in _NEWS_CACHE if k[0] == w.folder]:
             del _NEWS_CACHE[k]
         _NEWS_CACHE[cle] = arts

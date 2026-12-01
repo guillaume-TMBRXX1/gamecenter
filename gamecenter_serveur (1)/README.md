@@ -4079,6 +4079,38 @@ de carrière (`developpement.SEMAINES_PAR_AN = 4`).
 - **Tests** : `moteur/tests/test_futures_saison.py` (forces, simulation, cotes ; serveur : cotes, fermeture, règlement
   de la division, du n° 1 et du champion sur une semaine d'essai).
 
+### 142. Saison de 28 jours, semaine 3 et S-5b : playoffs à 8, effectifs gelés, hors-saison (01/12/2026)
+
+`programme/Saison_28_jours_plan.md`, § 7 ter. Le notebook (14.3, `run_week28`) jouait déjà les playoffs (semaine 3 :
+journées 15-17, quarts 1 et 4 le jour 21 ; semaine 4 : quarts 2 et 3, demi-finales, Grande Finale), d'après les têtes de
+série du classement cumulé.
+
+- **Serveur — les affiches** : `Week.s28_known` — un quart a ses équipes à la fin de la journée 17 (si elle est dans la
+  semaine) ; une demi-finale ou la finale quand les matchs dont elle reçoit les vainqueurs sont joués (ou l'ont été la
+  semaine d'avant). `public_game` transmet `playoff` (QF1… FINAL). **Rien d'à venir** dans `season` (`public_season`) :
+  têtes de série après la saison régulière, vainqueurs des matchs déjà joués, champion après la finale. Plus de futures
+  « fut: » dans une semaine de saison (les paris de saison les remplacent).
+- **Effectifs gelés** (`developpement`, quota `(0, 0)`) : personne ne part à la fin de la semaine 3, banc compris (pas de
+  draft pendant les playoffs).
+- **Vote des playoffs** : la question de la semaine 3 (`fan_vote.playoffs`) ne garde que les 8 qualifiés ; le serveur
+  l'ouvre à la fin de la journée 17 (`fans_question.opens`, raison `playoffs_soon`, puis `not_qualified` pour les autres) ;
+  elle s'applique aux matchs de la semaine 4 (quarts 2 et 3, demi-finales, finale).
+- **Hors-saison** (fin de la semaine 4) : vague de **8 à 12 retraites** (`S28_QUOTA_HORS_SAISON`) ; **draft d'été**
+  (`developpement.DRAFT_ETE`, décision du 01/12 : « recrue au banc ») — chaque franchise, la moins bonne d'abord, remplace
+  son plus faible remplaçant du banc par un des trois prospects ; bonus de potentiel de 3 points au premier choix, 0 au
+  dernier (`S28_DRAFT_BONUS`). Annonces et draft **cachées jusqu'à la fin de la finale** (`_draft_cachee`), draft ouverte à
+  ce moment-là jusqu'au mardi 23:30. Le vote de la semaine 4 ouvre la saison suivante (`fan_vote.new_season`).
+- **Saison suivante** : ouverte le vendredi (`_assign_opens` : pas avant son vendredi) ; du dimanche soir au jeudi, le site
+  reste sur la semaine 4 (bandeau du hors-saison).
+- **News** : « Season review » (`actualites.bilan_saison`) à la fin de la finale — champion, finale, meilleur bilan,
+  leaders de la saison (stats des semaines additionnées), retraités de la vague ; « Front office » de la semaine 1 suivante :
+  les choix de la draft d'été (« Pick #3 · … »).
+- **Site** : textes du vote des playoffs et de la saison suivante, draft d'été (« Pick #k · bench spot », « Season draft ·
+  pick #k: who joins … ? ») ; « Closes tonight » seulement le jour même (la draft du dimanche ferme le mardi).
+- **Tests** : `test_saison28_serveur.Playoffs` (quarts après la journée 17, rien d'à venir, vote des playoffs, semaine de
+  la finale, draft cachée, saison 2 le vendredi) ; `test_retraites.TestDraftEte` ; semaines 3 et 4 d'essai calculées en
+  local.
+
 ### Annexe — `.github/workflows/semaine.yml`
 
 ```yaml
