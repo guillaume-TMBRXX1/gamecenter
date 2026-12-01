@@ -10,6 +10,8 @@ Une édition par jour de match (Bruxelles), avec des quotas fixes (décision de 
   ats / hot / cold  tendances de la semaine (spreads battus, séries) : un article chacune, réécrit
            après chaque journée (même identifiant), à partir du 2e jour
   playoff  chaque demi-finale et la Grand Final                                                  toujours
+  frontoffice  (S-5a, saison de 28 jours) le bilan de la fin de semaine, publié à l'ouverture de la semaine : retraites,
+           recrues de la draft (choix des supporters ou des coordinateurs), choix des supporters en vigueur       1 par semaine
   brief    brèves : les autres blessures de 2 semaines ou plus, prolongations, larges victoires, blanchissages
                                                                                                   4 par jour au plus
 Rien ici ne lit un match à venir ou en cours : le serveur ne passe que les matchs terminés, les blessures de la semaine
@@ -410,3 +412,63 @@ def edition(jeux, teams, week, lire, serie, blessures=(), memo=None):
         arts += _tendances(jeux, teams, week, jeux[-1]["end"])
     arts.sort(key=lambda a: (a["day"], a["impact"], a["at"]), reverse=True)
     return arts
+
+
+# ------------------------------------------------------------------ S-5a : le bilan du front office
+PROFILS = {"pret": "Ready now", "potentiel": "High ceiling", "intelligence": "Football IQ"}   # moteur/draft.LABELS
+POSTES = {"QB": "quarterback", "RB": "running back", "WR": "receiver", "TE": "tight end", "OL": "lineman",
+          "DL": "defensive lineman", "LB": "linebacker", "DB": "defensive back", "CB": "cornerback", "S": "safety",
+          "K": "kicker", "P": "punter", "EDGE": "edge rusher", "LT": "left tackle", "LG": "left guard", "C": "center",
+          "RG": "right guard", "RT": "right tackle", "DT": "defensive tackle"}
+
+
+def _option(lever, choix):
+    try:
+        from moteur import supporters as _sup
+        return dict(_sup.LEVIERS[lever]["options"]).get(choix, choix)
+    except Exception:                                   # pragma: no cover
+        return choix
+
+
+def front_office(doc, prev, at, week):
+    """L'article du bilan de la fin de semaine (S-5a) ou None. doc : week.json de la semaine qui s'ouvre (drafted :
+    recrues arrivées, fans.applied : choix en vigueur) ; prev : celui de la semaine d'avant (progression.retirements :
+    tous les départs, banc compris). Rien de la semaine qui commence : seulement ce qui est décidé à son ouverture."""
+    teams = doc.get("teams") or {}
+    s = doc.get("season") or {}
+    dr = [x for x in doc.get("drafted") or [] if x.get("team")]
+    ret = list(((prev or {}).get("progression") or {}).get("retirements") or [])
+    ids = {x.get("id") for x in dr}
+    autres = [m for m in ret if m.get("id") not in ids]
+    f = doc.get("fans") or {}
+    ap = {a: r for a, r in (f.get("applied") or {}).items() if r.get("source") == "fans"}
+    if not dr and not autres and not ap:
+        return None
+    n = len(dr) + len(autres)
+    titre = (f"{n} retirement{'s' if n != 1 else ''}, {len(dr)} rookie{'s' if len(dr) != 1 else ''} drafted"
+             if n else "No retirement this week") + (f" · fans set the plan for {len(ap)} team{'s' if len(ap) != 1 else ''}"
+                                                       if ap else "")
+    corps = []
+    for x in sorted(dr, key=lambda x: (x["team"], x.get("pos", ""))):
+        qui = "the fans" + (f" ({x.get('votes')} votes)" if x.get("votes") else "") if x.get("source") == "fans" \
+            else "the coordinators"
+        corps.append(f"{_nom(teams, x['team'])}: {x.get('retired', 'a starter')} ({POSTES.get(x.get('pos'), x.get('pos'))}) "
+                     f"retires. {x.get('name', 'A rookie')} takes his place, a “{PROFILS.get(x.get('profile'), x.get('profile'))}” "
+                     f"prospect picked by {qui}.")
+    for m in sorted(autres, key=lambda m: (m.get("team", ""), m.get("pos", ""))):
+        corps.append(f"{_nom(teams, m.get('team'))}: {m.get('retired')} ({POSTES.get(m.get('pos'), m.get('pos'))}, "
+                     f"{m.get('age')}) retires; rookie {m.get('rookie')} joins the roster.")
+    if ap:
+        corps.append(f"Fans’ vote · {f.get('label', '')}: " + "; ".join(
+            f"{_nom(teams, a)} go with “{_option(f.get('lever'), r.get('choice'))}”" for a, r in sorted(ap.items())) + ".")
+    elif f.get("applied"):
+        corps.append(f"Fans’ vote · {f.get('label', '')}: no vote reached the threshold, the coordinators keep their call.")
+    tms = sorted({x["team"] for x in dr} | {m.get("team") for m in autres if m.get("team")} | set(ap))
+    lignes = [{"team": x["team"], "out": x.get("retired"), "in": x.get("name"), "pos": x.get("pos"),
+               "by": "fans" if x.get("source") == "fans" else "coach"} for x in dr][:4]
+    deb = (f"Season {s.get('number')} · Week {s.get('week')} opens with "
+           if s else "The week opens with ") + (f"{n} new face{'s' if n != 1 else ''} on the rosters." if n else
+                                                 "the fans’ plans in force.")
+    return _article(f"fo-{doc.get('week', {}).get('start')}", "frontoffice", at, week, kicker="Front office",
+                    title=titre, dek=deb, body=corps, teams=tms, impact=6,
+                    visual={"type": "moves", "rows": lignes} if lignes else None)

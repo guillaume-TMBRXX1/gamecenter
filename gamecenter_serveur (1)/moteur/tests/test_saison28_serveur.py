@@ -5,6 +5,8 @@
   Futures      fermés (« na ») et réglés « push » : aucun futures sans playoffs
   Ouverture    la semaine d'après s'ouvre après le dernier match d'une semaine sans finale ; une semaine du vendredi
                coupe celle du lundi d'avant (passage aux saisons de 28 jours, 04/12/2026)
+  Draft (S-5a) la draft d'une semaine de saison ouvre le dimanche 12:00 (verrou du mardi 23:30)
+  News (S-5a) l'article « Front office » : retraites, recrues, choix des supporters
   Site (S-4)   chaque match transmet sa journée (journee) et s'il est en vedette (featured)
   Générateur   le début de la semaine suivante : lundi + 7 jusqu'au 04/12, puis le vendredi ; --lundi accepte un vendredi
 
@@ -81,6 +83,18 @@ class SemaineSansPlayoffs(unittest.TestCase):
         res, at = w.settle_leg(f"{g['id']}:ml:home", None, g["end"])
         self.assertIn(res, ("won", "lost", "push"))
 
+    def test_draft_du_dimanche(self):
+        """S-5a : la draft d'une semaine de saison ouvre deux jours avant le verrou (dimanche 12:00 → mardi 23:30) ;
+        celle d'une semaine du lundi reste le jour du verrou à 12:00."""
+        from datetime import datetime, timedelta
+        o, f = serveur.draft_fenetre(self.w)
+        lock = datetime.fromtimestamp(self.w.lock / 1000, serveur.TZ)
+        att = (lock - timedelta(days=2)).replace(hour=12, minute=0, second=0, microsecond=0)
+        self.assertEqual((o, f), (int(att.timestamp() * 1000), self.w.lock))
+        o2, _ = serveur.draft_fenetre(self.full)
+        l2 = datetime.fromtimestamp(self.full.lock / 1000, serveur.TZ)
+        self.assertEqual(o2, int(l2.replace(hour=12, minute=0, second=0, microsecond=0).timestamp() * 1000))
+
     def test_ouverture_apres_le_dernier_match(self):
         sauve = dict(serveur._WEEKS)
         try:
@@ -145,6 +159,31 @@ class DeuxSemainesDeSaison(unittest.TestCase):
             serveur._WEEKS.clear()
             serveur._WEEKS.update(sauve)
             serveur._assign_opens()
+
+
+class FrontOffice(unittest.TestCase):
+    """S-5a : le bilan du front office (News), à l'ouverture d'une semaine de saison."""
+    def test_article(self):
+        import actualites as A
+        teams = {"CTD": {"name": "Citadel Rams"}, "VEC": {"name": "Vector Strikers"}, "MNL": {"name": "Monolith Rhinos"}}
+        doc = {"teams": teams, "week": {"start": "2026-12-11"}, "season": {"number": 1, "week": 2},
+               "drafted": [{"id": "CTD_RB1", "team": "CTD", "pos": "RB", "retired": "Calvin Booker", "profile": "pret",
+                            "name": "Zane Esposito", "source": "fans", "votes": 12}],
+               "fans": {"lever": "blitz", "label": "Blitz",
+                        "applied": {"VEC": {"choice": "plus", "source": "fans", "votes": 9},
+                                    "MNL": {"choice": "coordinateur", "source": "coordinators", "votes": 0}}}}
+        prev = {"progression": {"retirements": [
+            {"id": "CTD_RB1", "team": "CTD", "pos": "RB", "retired": "Calvin Booker", "age": 35, "rookie": "Zane Esposito"},
+            {"id": "MNL_LB3", "team": "MNL", "pos": "LB", "retired": "Old Backup", "age": 36, "rookie": "Young Guy"}]}}
+        a = A.front_office(doc, prev, 1_000, 2)
+        self.assertEqual(a["kind"], "frontoffice")
+        self.assertEqual(a["title"], "2 retirements, 1 rookie drafted · fans set the plan for 1 team")
+        self.assertEqual(len(a["body"]), 3)
+        self.assertIn("picked by the fans (12 votes)", a["body"][0])
+        self.assertIn("“Blitz more”", a["body"][2])
+        self.assertEqual(a["teams"], ["CTD", "MNL", "VEC"])
+        self.assertEqual(a["visual"]["rows"][0]["by"], "fans")
+        self.assertIsNone(A.front_office({"teams": teams, "week": {}}, None, 1_000, 2))
 
 
 class Generateur(unittest.TestCase):

@@ -89,6 +89,13 @@ DEV_MULT = {n: m for n, m, _ in DEV}
 AGE_RETRAITE = {"QB": 38.0, "K": 40.0, "P": 40.0}
 AGE_RETRAITE_DEFAUT = 35.0
 AGE_DECLIN, DECLIN_RETRAITE = 32.0, 10
+# S-5a (saison de 28 jours, décision de Guillaume du 01/12/2026 : « une saison vivante ») : dans une semaine de saison,
+# QUOTA_RETRAITES = (min, max) titulaires partent chaque semaine dans la ligue (nombre tiré dans le flux
+# « retraites|<semaine>|ligue »). Moins de partants naturels : les titulaires les plus usés (âge, puis déclin) dès
+# AGE_QUOTA ans complètent, un seul par franchise ; plus : les plus âgés partent, les autres la semaine d'après.
+# None (défaut, semaines du lundi) : les règles d'âge et de déclin seules. Les remplaçants du banc ne comptent pas.
+QUOTA_RETRAITES = None
+AGE_QUOTA = 30.0
 RECRUE_AGE = (21.5, 23.5)
 RECRUE_ECART = {"physique": (2.0, 5.0), "technique": (4.0, 8.0), "mental": (6.0, 10.0)}
 RECRUE_POTENTIEL = (9.0, 13.0)
@@ -616,21 +623,55 @@ def recrue(j, pid, semaines, cle, noms, pris=()):
                 **({"banc": RECRUE_BANC} if j.get("banc") else {}))
 
 
-def retraites(etat, cle, noms, ligue=False, draft=None, annonces=None):
+def usure(j, semaines):
+    """Score d'usure d'un joueur (S-5a) : son âge, plus 2 ans pour DECLIN_RETRAITE points d'OVR perdus sous sa base."""
+    return age(j, semaines) + 2.0 * max(0, ovr(j["base"]) - ovr(notes_effectives(j))) / DECLIN_RETRAITE
+
+
+def _quota(etat, cle, partants, quota):
+    """(partants, ajoutés) : les partants naturels ramenés à QUOTA_RETRAITES titulaires dans la ligue (S-5a)."""
+    lo, hi = quota
+    n = _rng("retraites", cle, "ligue").randint(lo, hi)
+    J, sem = etat["joueurs"], etat["semaines"]
+    banc = [p for p in partants if J[p].get("banc")]
+    tit = sorted((p for p in partants if not J[p].get("banc")), key=lambda p: (-usure(J[p], sem), p))
+    ajout = set()
+    if len(tit) > n:
+        tit = tit[:n]
+    else:
+        equipes = {J[p]["team"] for p in tit}
+        for p in sorted((p for p, j in J.items() if not j.get("banc") and p not in tit and age(j, sem) >= AGE_QUOTA),
+                        key=lambda p: (-usure(J[p], sem), p)):
+            if len(tit) >= n:
+                break
+            if J[p]["team"] in equipes:
+                continue
+            tit.append(p)
+            ajout.add(p)
+            equipes.add(J[p]["team"])
+    return sorted(tit + banc), ajout
+
+
+def retraites(etat, cle, noms, ligue=False, draft=None, annonces=None, quota=None):
     """Remplace (en place) les joueurs qui partent par une recrue ; renvoie les mouvements (week.json).
     ligue (étape 7.3, avec le banc) : le nom de la recrue n'est porté par personne dans la ligue (sinon : dans l'équipe).
     draft (FO-5, moteur/draft.py) : draft(etat, pid, j, cle, noms, pris) -> (remplaçant, annonce) pour un TITULAIRE qui
     part — le remplaçant est le prospect choisi par le coordinateur, l'annonce (week.json → draft) est ajoutée à
-    `annonces` ; les remplaçants du banc gardent la recrue d'aujourd'hui."""
+    `annonces` ; les remplaçants du banc gardent la recrue d'aujourd'hui.
+    quota (S-5a) : (min, max) titulaires partants dans la ligue (voir QUOTA_RETRAITES) ; « early » : parti avant l'âge."""
     mouv = []
-    for pid in sorted(etat["joueurs"]):
+    partants = [pid for pid in sorted(etat["joueurs"]) if doit_partir(etat["joueurs"][pid], etat["semaines"])]
+    hors_quota = set()
+    if quota:
+        partants, hors_quota = _quota(etat, cle, partants, quota)
+    for pid in partants:
         j = etat["joueurs"][pid]
-        if not doit_partir(j, etat["semaines"]):
-            continue
         pris = {x["name"] for x in etat["joueurs"].values() if ligue or x["team"] == j["team"]}
         a = None
         if draft is not None and not j.get("banc"):
             r, a = draft(etat, pid, j, cle, noms, pris)
+            if pid in hors_quota:
+                a["early"] = True                    # S-5a : part avant l'âge (quota de la semaine)
             if annonces is not None:
                 annonces.append(a)
         else:
@@ -638,7 +679,7 @@ def retraites(etat, cle, noms, ligue=False, draft=None, annonces=None):
         mouv.append(dict({"id": pid, "team": j["team"], "pos": j["pos"], "retired": j["name"],
                           "age": int(age(j, etat["semaines"])), "ovr": ovr(notes_effectives(j)), "rookie": r["name"],
                           "rookie_age": int(age(r, etat["semaines"])), "rookie_ovr": ovr(notes_effectives(r))},
-                         **({"draft": True} if a else {})))
+                         **({"draft": True} if a else {}), **({"early": True} if pid in hors_quota else {})))
         etat["joueurs"][pid] = r
     return mouv
 
@@ -705,7 +746,7 @@ def semaine_suivante(etat, stats_joueurs=None, stats_equipes=None, unites=None, 
     E["semaines"] += 1
     E["derniere"] = cle
     annonces = []
-    mouvements = retraites(E, cle, recrues, noms_ligue, draft, annonces) if recrues else []
+    mouvements = retraites(E, cle, recrues, noms_ligue, draft, annonces, quota=QUOTA_RETRAITES) if recrues else []
     derive, garde = stabiliser(E, unites)
     rapport = rapport_semaine(E, avant, unites, garde, derive)
     rapport["semaine_jouee"] = cle
