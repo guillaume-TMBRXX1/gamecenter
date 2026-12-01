@@ -11421,7 +11421,8 @@ async function bdLoad(force){
   BD.busy=true;
   try{ const d=await api('/badges?token='+encodeURIComponent(PLAYER.token)); BD.d=d; BD.at=Date.now(); BD.err=false; bdAnnounce(d); }
   catch(e){ BD.err=true; }
-  finally{ BD.busy=false; if(VIEW==='badges') renderBadges(true); }
+  finally{ BD.busy=false; if(VIEW==='badges') renderBadges(true);
+    if(BD.pend!=null){ const k=BD.pend; BD.pend=null; bdFeature(k); } }   /* 01/12/2026 : un choix fait pendant le chargement */
 }
 /* BD-4 : un badge écrit hors de la page (tous les comptes, à l'ouverture d'une semaine) est annoncé à la visite suivante :
    l'appareil garde, par compte, la date du dernier badge déjà vu (gc-badges-seen-v1). */
@@ -11444,7 +11445,8 @@ function bdAuto(){
   BD.auto=PLAYER.token; setTimeout(()=>bdLoad(true),2500);
 }
 async function bdFeature(k){
-  if(!BD.d||!BD.d.account||BD.busy) return;
+  if(BD.busy){ BD.pend=k; return; }      /* chargement en cours : le choix part juste après (il était perdu, 01/12/2026) */
+  if(!BD.d||!BD.d.account) return;
   const key=k==='none'?'':k;
   try{ const r=await api('/badges/featured',{method:'POST',body:JSON.stringify({token:PLAYER.token,badge:key})});
     BD.d.featured=r.featured; LB.at={}; LG.at=0; LG.data={};
