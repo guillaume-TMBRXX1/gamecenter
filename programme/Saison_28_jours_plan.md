@@ -156,8 +156,8 @@ semaine ; effet le vendredi suivant. Mais seulement 0 ou 1 retraite par semaine 
   - **annonces visibles dès le vendredi ; draft et vote du dimanche 12:00 au mardi 23:30** ;
   - **le bilan de la semaine visible le vendredi** (retraites, recrues, choix des supporters) dans News et sur la fiche
     de la franchise.
-- **Semaine 3** (avant le 16/12, bloquant) : pause, têtes de série, quarts (notebook et serveur).
-- **S-5b — playoffs et hors-saison** (avec la semaine 4, avant le 23/12) :
+- **Semaine 3** (avant le 16/12, bloquant) : pause, têtes de série, quarts (notebook et serveur). Fait le 01/12 avec S-5b (README section 142).
+- **S-5b — playoffs et hors-saison** (fait le 01/12, README section 142 ; draft d'été : « recrue au banc », décision du 01/12) :
   - **effectifs gelés pendant les playoffs** (aucune retraite de la semaine 3 à la finale) ; le vote de la semaine 3→4
     devient un vote de plan de jeu des playoffs, pour les 8 qualifiés ;
   - **hors-saison** (jours 25-28) : grande vague de **8 à 12 retraites** révélée après la finale ; **draft de la nouvelle

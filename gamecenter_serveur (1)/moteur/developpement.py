@@ -94,7 +94,13 @@ AGE_DECLIN, DECLIN_RETRAITE = 32.0, 10
 # « retraites|<semaine>|ligue »). Moins de partants naturels : les titulaires les plus usés (âge, puis déclin) dès
 # AGE_QUOTA ans complètent, un seul par franchise ; plus : les plus âgés partent, les autres la semaine d'après.
 # None (défaut, semaines du lundi) : les règles d'âge et de déclin seules. Les remplaçants du banc ne comptent pas.
+# (0, 0) (S-5b, playoffs) : effectifs gelés, personne ne part (banc compris) ; ils partent la semaine d'après.
 QUOTA_RETRAITES = None
+# S-5b (hors-saison, décision de Guillaume du 01/12/2026 : « recrue au banc ») : DRAFT_ETE = {"ordre": [équipes, la
+# moins bonne d'abord], "bonus": points} — à la fin de la saison, chaque franchise drafte une recrue (trois prospects,
+# moteur/draft.py) qui remplace son plus faible remplaçant du banc ; la n-ième du tableau reçoit un bonus de potentiel
+# de bonus × (N − n) / (N − 1) (la moins bonne : tout le bonus, la meilleure : rien). None : pas de draft d'été.
+DRAFT_ETE = None
 AGE_QUOTA = 30.0
 RECRUE_AGE = (21.5, 23.5)
 RECRUE_ECART = {"physique": (2.0, 5.0), "technique": (4.0, 8.0), "mental": (6.0, 10.0)}
@@ -631,6 +637,8 @@ def usure(j, semaines):
 def _quota(etat, cle, partants, quota):
     """(partants, ajoutés) : les partants naturels ramenés à QUOTA_RETRAITES titulaires dans la ligue (S-5a)."""
     lo, hi = quota
+    if hi == 0:                                       # S-5b : effectifs gelés (playoffs) — personne ne part, banc compris
+        return [], set()
     n = _rng("retraites", cle, "ligue").randint(lo, hi)
     J, sem = etat["joueurs"], etat["semaines"]
     banc = [p for p in partants if J[p].get("banc")]
@@ -680,6 +688,39 @@ def retraites(etat, cle, noms, ligue=False, draft=None, annonces=None, quota=Non
                           "age": int(age(j, etat["semaines"])), "ovr": ovr(notes_effectives(j)), "rookie": r["name"],
                           "rookie_age": int(age(r, etat["semaines"])), "rookie_ovr": ovr(notes_effectives(r))},
                          **({"draft": True} if a else {}), **({"early": True} if pid in hors_quota else {})))
+        etat["joueurs"][pid] = r
+    return mouv
+
+
+def draft_ete(etat, cle, noms, ligue, draft, annonces, deja=()):
+    """S-5b : la draft de la nouvelle saison (DRAFT_ETE). Pour chaque franchise, dans l'ordre (la moins bonne d'abord),
+    son plus faible remplaçant du banc (OVR effectif, hors places déjà renouvelées) laisse la place à une recrue :
+    trois prospects (draft), potentiel + bonus de rang ; l'annonce (summer, pick) va dans `annonces`. Renvoie les
+    mouvements. Modifie `etat`."""
+    ordre = list(DRAFT_ETE.get("ordre") or [])
+    bonus = float(DRAFT_ETE.get("bonus", 3.0))
+    n = len(ordre)
+    mouv = []
+    for i, team in enumerate(ordre):
+        cand = sorted((ovr(notes_effectives(j)), pid) for pid, j in etat["joueurs"].items()
+                      if j["team"] == team and j.get("banc") and pid not in deja)
+        if not cand:
+            continue
+        pid = cand[0][1]
+        j = etat["joueurs"][pid]
+        pris = {x["name"] for x in etat["joueurs"].values() if ligue or x["team"] == team}
+        r, a = draft(etat, pid, j, cle, noms, pris)
+        b = round(bonus * (n - 1 - i) / (n - 1), 1) if n > 1 else 0.0
+        for x in [r] + [p["player"] for p in a.get("prospects") or []]:
+            x["potentiel"] = round(x["potentiel"] + b, 1)
+            x["banc"] = j["banc"]
+        for p in a.get("prospects") or []:
+            p["potential"] = min(NOTE_MAX, int(ovr(p["player"]["base"]) + p["player"]["potentiel"] + 0.5))
+        a.update(summer=True, pick=i + 1, bench=True, bonus=b)
+        annonces.append(a)
+        mouv.append({"id": pid, "team": team, "pos": j["pos"], "retired": j["name"], "age": int(age(j, etat["semaines"])),
+                     "ovr": ovr(notes_effectives(j)), "rookie": r["name"], "rookie_age": int(age(r, etat["semaines"])),
+                     "rookie_ovr": ovr(notes_effectives(r)), "draft": True, "summer": True, "pick": i + 1, "bench": True})
         etat["joueurs"][pid] = r
     return mouv
 
@@ -747,6 +788,8 @@ def semaine_suivante(etat, stats_joueurs=None, stats_equipes=None, unites=None, 
     E["derniere"] = cle
     annonces = []
     mouvements = retraites(E, cle, recrues, noms_ligue, draft, annonces, quota=QUOTA_RETRAITES) if recrues else []
+    if recrues and draft is not None and DRAFT_ETE:
+        mouvements += draft_ete(E, cle, recrues, noms_ligue, draft, annonces, {m["id"] for m in mouvements})
     derive, garde = stabiliser(E, unites)
     rapport = rapport_semaine(E, avant, unites, garde, derive)
     rapport["semaine_jouee"] = cle

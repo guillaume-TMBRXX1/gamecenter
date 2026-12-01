@@ -204,8 +204,9 @@ def appliquer(etat, annonces, choix, unites=None):
             change = True
         if source == "fans":
             etat["joueurs"][pid].setdefault("recrue", {})["drafted_by_fans"] = True
-        out.append({"id": pid, "team": a["team"], "pos": a["pos"], "retired": a["retired"], "profile": profil,
-                    "name": etat["joueurs"][pid]["name"], "source": source, "votes": votes, "coordinator": coord})
+        out.append(dict({"id": pid, "team": a["team"], "pos": a["pos"], "retired": a["retired"], "profile": profil,
+                         "name": etat["joueurs"][pid]["name"], "source": source, "votes": votes, "coordinator": coord},
+                        **({"summer": True, "pick": a.get("pick")} if a.get("summer") else {})))   # S-5b : draft d'été
     if change:
         D.stabiliser(etat, unites)
     return out
