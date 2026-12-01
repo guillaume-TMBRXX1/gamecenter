@@ -25,6 +25,7 @@ Données attendues (D) — tout est facultatif sauf "account" :
   top10_weeks    nombre de semaines finies dans les 10 premiers du classement de la saison (semaines où TOP10_MIN comptes
                  au moins sont classés : sinon le top 10 ne veut rien dire)
   pro            bool : compte Insights Pro
+  seasons        [{"number", "weeks": [début "AAAA-MM-JJ" des 4 semaines]}, …] saisons de 28 jours FINIES (S-5c)
 """
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -54,7 +55,9 @@ CATALOGUE = [
     ("draft_day", "Draft day", "supporter", (1,), "Voted in a draft.", None),
     ("scouts_pick", "Scout's pick", "supporter", (1,), "Your prospect was drafted.", None),
     ("called_vote", "Called the vote", "supporter", (5,), "Your choice was the fans' pick.", "times"),
+    ("full_season", "Full season", "loyalty", (1, 3, 6), "Active in all four weeks of a 28-day season.", "seasons"),
     ("upset_caller", "Upset caller", "reader", (1,), "Won a moneyline bet at +200 or longer.", None),
+    ("called_champion", "Called the champion", "reader", (1,), "Won a season futures bet on the champion.", None),
     ("perfect_day", "Perfect day", "reader", (1,), "Every bet of a day won (3 or more).", None),
     ("combo", "Combo", "reader", (1,), "Won a combo of 3 picks or more.", None),
     ("top_league", "Top of the league", "reader", (1,), "Finished a week first in a private league (3+ members).", None),
@@ -121,7 +124,17 @@ def _valeurs(D):
     fav = D.get("fav_team_at")
     now = D.get("now")
     owned = [int(n) for n in D.get("leagues_owned") or []]
+    # S-5c : une saison complète = les 4 semaines (du vendredi au jeudi) avec une visite ou un pari
+    presences = set(days) | bet_days
+    pari_sem = {b["week"] for b in bets if b.get("week")}
+
+    def active(debut):
+        d0 = _jour(debut)
+        return debut in pari_sem or any(d0 + timedelta(days=i) in presences for i in range(7))
+    saisons = sum(1 for s in D.get("seasons") or [] if len(s.get("weeks") or []) == 4 and all(active(x) for x in s["weeks"]))
     return {
+        "full_season": saisons,
+        "called_champion": any(b.get("status") == "won" and b.get("kind") == "sfut_champion" for b in bets),
         "founding_fan": bool(acct) and datetime.fromtimestamp(acct / 1000, TZ) < FOUNDING_AVANT,
         "season_ticket": len(actives),
         "streak": plus_longue_serie(actives),

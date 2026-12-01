@@ -7,6 +7,7 @@ des seuls matchs TERMINÉS (le serveur ne passe que ceux-là) : jamais une actio
 Rubriques, dans l'ordre (une rubrique sans matière est omise) :
   final      Grand Final : ses 4 plus belles actions, dans l'ordre du match (après la finale)
   semis      Semi-finals : les 3 plus belles de chaque demi-finale
+  quarters   Quarter-finals (saison de 28 jours) : les 3 plus belles de chaque quart
   plays      Plays of the week : les 8 plus belles actions (2 au plus par match)
   game       Game of the week : le match le plus spectaculaire, ses 3 plus belles actions
   comebacks  Comebacks : 3 remontées au plus (le vainqueur est tombé à 15 % de chances ou moins), l'action qui a le
@@ -111,8 +112,8 @@ def spectacle(feed, g=None):
     gagnant_home = fs["home"] > fs["away"]
     if (gagnant_home and mini < 0.15) or (not gagnant_home and fs["home"] != fs["away"] and maxi > 0.85):
         note += 10
-    if g and g.get("phase") in ("semifinal", "ai_bowl"):
-        note += 6 if g["phase"] == "semifinal" else 10
+    if g and g.get("phase") in ("quarterfinal", "semifinal", "ai_bowl"):
+        note += {"quarterfinal": 4, "semifinal": 6}.get(g["phase"], 10)
     return round(note, 2)
 
 
@@ -171,6 +172,7 @@ def calculer(jeux, franchise=None):
     reg = [(g, f) for g, f in jeux if g.get("phase") == "regular"]
     semis = [(g, f) for g, f in jeux if g.get("phase") == "semifinal"]
     fin = [(g, f) for g, f in jeux if g.get("phase") == "ai_bowl"]
+    quarts = [(g, f) for g, f in jeux if g.get("phase") == "quarterfinal"]     # saison de 28 jours (S-5c)
     seg = []
 
     def ajoute(key, title, sub, clips):
@@ -185,6 +187,9 @@ def calculer(jeux, franchise=None):
     if semis:
         ajoute("semis", "Semi-finals", " · ".join(_ligne(g, f) for g, f in semis),
                [_clip(g, f, i, f"{_ligne(g, f)} · {why}") for g, f in semis for _, i, why in _meilleures(g, f, N_SEMI)])
+    if quarts:
+        ajoute("quarters", "Quarter-finals", " · ".join(_ligne(g, f) for g, f in quarts),
+               [_clip(g, f, i, f"{_ligne(g, f)} · {why}") for g, f in quarts for _, i, why in _meilleures(g, f, N_SEMI)])
 
     # Plays of the week (saison régulière), 2 au plus par match
     cand = []
@@ -292,7 +297,7 @@ def calculer(jeux, franchise=None):
                [_clip(g, f, i, f"{_ligne(g, f)} · {why}")
                 for _, _, _, i, why, g, f in sorted(fc[:N_FRANCHISE], key=lambda x: (x[1], x[3]))])
 
-    edition = "final" if fin else "semis" if semis else "regular"
+    edition = "final" if fin else "semis" if semis else "quarters" if quarts else "regular"
     return {"version": VERSION, "edition": edition, "segments": seg}
 
 

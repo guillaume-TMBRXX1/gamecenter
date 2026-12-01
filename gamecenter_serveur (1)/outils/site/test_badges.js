@@ -67,7 +67,7 @@ async function parier(port,tok){
     await vue(p,'badges');
     await p.waitForSelector('#viewBadges .bd-card',{timeout:15000});
     const n=await p.$$eval('#viewBadges .bd-card',l=>l.length), on=await p.$$eval('#viewBadges .bd-card:not(.off)',l=>l.length);
-    check(n===20&&on>=1,`la vue montre les 20 badges, ${on} gagné(s) en couleur`);
+    check(n===22&&on>=1,`la vue montre les 22 badges, ${on} gagné(s) en couleur`);
     check(/of 20 earned/.test(await p.textContent('#viewBadges .bd-sum')),'compteur « N of 20 earned »');
     check(await p.$('#viewBadges .bd-card.off .bd-bar')!==null,'un badge à gagner montre sa barre de progression');
     check(await p.$$eval('#viewBadges .bd-feat [role="radio"]',l=>l.length)>=2,'choix du badge mis en avant (None + badges gagnés)');

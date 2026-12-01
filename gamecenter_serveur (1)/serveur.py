@@ -2370,7 +2370,7 @@ def badges_donnees(p, t):
             kind = "sgp" if b.get("key") == "sgp" else "combo"
         else:
             k = (b.get("key") or "").split(":")
-            kind = "fut" if k[0] == "fut" else (k[1] if len(k) > 1 else "")
+            kind = "fut" if k[0] == "fut" else f"sfut_{k[1]}" if k[0] == "sfut" and len(k) > 1 else (k[1] if len(k) > 1 else "")
         out_bets.append({"week": b["week"], "day": _jour_bxl(b["pt"]), "status": st, "price_dec": b["price_dec"],
                          "kind": kind, "legs": len(b["legs"]) if b.get("legs") else 1})
     today = _jour_bxl(t)
@@ -2397,10 +2397,16 @@ def badges_donnees(p, t):
         fin = getattr(w, "final", None) or {}
         week_list.append({"start": w.start, "final_day": _jour_bxl(fin["ko"]) if fin.get("ko") else None})
     wins, top10 = badges_classements(p["id"], t) if p.get("login") else (0, 0)
+    saisons = {}                                     # S-5c : saisons de 28 jours finies (leur finale jouée)
+    for w in weeks.values():
+        if w.season:
+            saisons.setdefault(w.season.get("number"), []).append(w)
+    seasons = [{"number": n, "weeks": [x.start for x in sorted(ws, key=lambda x: x.monday)]} for n, ws in saisons.items()
+               if any(x.final is not None and x.status(x.final, t) == "final" for x in ws)]
     return {"account": bool(p.get("login")), "acct_at": p.get("acct_at"), "fav_team_at": p.get("fav_team_at"),
             "now": t, "days": days, "weeks": week_list, "bets": out_bets, "fan_votes": fan_votes,
             "draft_votes": draft_votes, "news_votes": news, "leagues_owned": owned, "league_wins": wins,
-            "top10_weeks": top10, "pro": insights_pro(p)}
+            "top10_weeks": top10, "pro": insights_pro(p), "seasons": seasons}
 
 
 
@@ -5386,20 +5392,39 @@ def api_review():
     if not week_review_on():
         raise HTTPException(404, "review_off")
     w = _need_week(); t = now_ms()
-    if w.final is None:                              # saison de 28 jours : l'émission revient avec les playoffs
-        return JSONResponse({"on": False, "from": None}, headers={"Cache-Control": "no-store"})
-    if t < w.lock:
-        return JSONResponse({"on": False, "from": w.lock}, headers={"Cache-Control": "no-store"})
     finis = sorted((g for g in w.sched if w.status(g, t) == "final" and w.teams_known(g, t)), key=lambda g: (g["ko"], g["id"]))
-    cle = (w.start, len(finis))
+    retro = False
+    if w.season:
+        # S-5c : saison de 28 jours — l'émission passe dès les premiers matchs finis de la semaine, chaque fois qu'aucun
+        # match n'est en direct (la nuit, la pause, le hors-saison) ; après la finale, la rétrospective des playoffs
+        # (les quarts de la semaine d'avant compris)
+        if not finis:
+            return JSONResponse({"on": False, "from": min((g["end"] for g in w.sched), default=None)},
+                                headers={"Cache-Control": "no-store"})
+        jeux = [(g, w.feed(g["id"])) for g in finis]
+        if w.final is not None and w.status(w.final, t) == "final":
+            retro = True
+            for x in _semaines_saison(w.season.get("number")):
+                if x.monday < w.monday:
+                    jeux = [(g, x.feed(g["id"])) for g in x.sched if g.get("playoff") and x.status(g, t) == "final"] + jeux
+            jeux = [(g, f) for g, f in jeux if g["phase"] != "regular"]
+    else:
+        if w.final is None:                          # semaine sans finale (ne devrait plus arriver hors saison de 28 jours)
+            return JSONResponse({"on": False, "from": None}, headers={"Cache-Control": "no-store"})
+        if t < w.lock:
+            return JSONResponse({"on": False, "from": w.lock}, headers={"Cache-Control": "no-store"})
+        jeux = None
+    cle = (w.start, len(finis), retro)
     with _REV_LOCK:
         d = _REV_CACHE.get(cle)
         if d is None:
             debut = min(x.start for x in load_weeks().values())
-            d = _rev.calculer([(g, w.feed(g["id"])) for g in finis],
-                              _rev.franchise_du_rang(w.doc["teams"], debut, w.start))
+            d = _rev.calculer(jeux if jeux is not None else [(g, w.feed(g["id"])) for g in finis],
+                              None if retro else _rev.franchise_du_rang(w.doc["teams"], debut, w.start))
             _REV_CACHE.clear(); _REV_CACHE[cle] = d
-            d["programme"] = programme_du_dimanche(w, t, finis)
+            d["programme"] = programme_du_dimanche(w, t, finis) if w.final is not None else None
+            if retro:
+                d["edition"] = "season"
     return JSONResponse(dict(d, on=True, final=len(finis)), headers={"Cache-Control": "no-store"})
 
 

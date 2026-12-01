@@ -4111,6 +4111,26 @@ série du classement cumulé.
   la finale, draft cachée, saison 2 le vendredi) ; `test_retraites.TestDraftEte` ; semaines 3 et 4 d'essai calculées en
   local.
 
+### 143. Saison de 28 jours, S-5c : Week in review, badges de saison, vidéo de fin de saison, test navigateur (01/12/2026)
+
+`programme/Saison_28_jours_plan.md`, § 7 ter (les paris de saison : section 141).
+
+- **Week in review** (`/api/review`) : dans une semaine de saison, l'émission passe dès le premier match fini de la
+  semaine, chaque fois qu'aucun match n'est en direct (la nuit, la pause, le hors-saison) — plus d'attente du verrou ni
+  de la finale ; rubrique « Quarter-finals » (`recap_semaine`, quarts +4 d'intérêt). Après la Grande Finale :
+  **« The playoffs in review »** — les matchs de playoffs de la saison (les quarts de la semaine 3 compris), sans la
+  rubrique franchise (`edition: season`). Le programme du dimanche (Sunday Classic, Road to the Final) reste celui de la
+  semaine de la finale.
+- **Badges** (`moteur/badges.py`, 22 badges) : **Full season** (actif — une visite ou un pari — pendant les 4 semaines
+  d'une saison de 28 jours finie ; paliers 1, 3, 6 saisons ; `seasons` dans les données du compte) et **Called the
+  champion** (pari de saison sur le champion gagné ; `kind` « sfut_champion »).
+- **Vidéo** (`outils/video`) : `champion` devient la vidéo de fin de saison dans une saison de 28 jours — « Season N
+  champions », le parcours du champion depuis son quart de finale (semaine 3 comprise), « Season N+1 starts Friday » ;
+  `--maintenant` (heure imposée, pour un essai sur des semaines à venir).
+- **Test navigateur** `outils/site/test_saison28.js` (groupe site-2) : calendrier par journée, vedette, bandeau de Live,
+  Playoff picture (8 têtes de série, tableau à 8), Season futures (un prix va au bulletin), téléphone 390 px.
+- **Tests** : `test_badges.Saison` ; captures de l'émission (pause de la semaine 3, hors-saison) sur les semaines d'essai.
+
 ### Annexe — `.github/workflows/semaine.yml`
 
 ```yaml

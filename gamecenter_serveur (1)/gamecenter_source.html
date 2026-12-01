@@ -7950,9 +7950,11 @@ function seasonNextTile(t){
    (every clip would give a result away). GC_WEEK_REVIEW=off (#gf-server without .week_review): the board as before. */
 const REV_ON=!!(SEASON&&SERVER&&SERVER.week_review);
 const REV={d:null,busy:false,fin:-1,err:0,retry:0,list:[],k:-1,g:null,view:null,feeds:new Map(),cardUntil:0,next:0,started:0,tok:0,mode:null,road:null};
-const REV_ED={regular:'Regular season',semis:'Semi-finals',final:'Grand Final'};
+const REV_ED={regular:'Regular season',quarters:'Quarter-finals',semis:'Semi-finals',final:'Grand Final',season:'The playoffs in review'};
+/* S-5c : saison de 28 jours — l'émission passe dès le premier match fini de la semaine (la nuit, la pause, le hors-saison) */
+const revFrom=()=>S28?Math.min(...SCHED.map(g=>g.end)):LOCK;
 function revFetch(t){
-  if(!REV_ON||t<LOCK||REV.busy||Date.now()<REV.retry) return;
+  if(!REV_ON||t<revFrom()||REV.busy||Date.now()<REV.retry) return;
   const fin=SCHED.reduce((n,g)=>n+(gStatus(g,t)==='final'?1:0),0); if(REV.d&&REV.fin===fin) return;
   REV.busy=true;
   api('/review').then(d=>{ REV.d=d; REV.fin=fin; REV.err=0; revList(); BOARD_SIG=''; })
@@ -7966,7 +7968,7 @@ function revList(){
    Final still run (Road without the semi-final plays), Week in review does not. */
 const revProg=()=>REV.d&&REV.d.programme||null;
 function revMode(t){
-  if(!REV_ON||t<LOCK||!REV.d||!REV.d.on||SCHED.some(g=>boardLive(g,t))) return null;
+  if(!REV_ON||t<revFrom()||!REV.d||!REV.d.on||SCHED.some(g=>boardLive(g,t))) return null;
   const P=revProg();
   if(P){ const c=(P.classics||[]).find(c=>t>=c.start&&t<c.end+60e3); if(c&&SEASON.feeds[c.game]&&SCHED_BY[c.game]) return 'classic:'+c.game;
     const R=P.road; if(R&&R.home&&t>=R.from&&t<R.to&&SCHED_BY[R.final]) return 'road'; }
@@ -7998,7 +8000,7 @@ function revMount(){
     const g=makeReplayGame('rev',feed,{mode:'replay',loop:false,speed:1}); g.rev={idx:c.index}; rpSeek(g,c.index); g.paused=true;
     REV.g=g; byId.rev=g;
     const first=it.ci===0, segs=REV.d.segments;
-    el.querySelector('.rev-stage').innerHTML=fieldHTML(g,'',false)+`<div class="rev-card${first?'':' off'}" aria-live="polite"><span class="label">${esc(REV_ED[REV.d.edition]||'')} · Week ${esc(String(SW.week.index))}</span><h4>${esc(it.sg.title)}</h4><p>${esc(it.sg.key==='franchise'&&TEAMS[it.sg.sub]?TEAMS[it.sg.sub].name:it.sg.sub)}</p></div>`;
+    el.querySelector('.rev-stage').innerHTML=fieldHTML(g,'',false)+`<div class="rev-card${first?'':' off'}" aria-live="polite"><span class="label">${esc(REV_ED[REV.d.edition]||'')} · ${esc(REV.d.edition==='season'&&S28?'Season '+S28.number:wkName())}</span><h4>${esc(it.sg.title)}</h4><p>${esc(it.sg.key==='franchise'&&TEAMS[it.sg.sub]?TEAMS[it.sg.sub].name:it.sg.sub)}</p></div>`;
     el.querySelector('.rev-seg').textContent=it.sg.title;
     el.querySelector('.rev-n').textContent=`${it.ci+1}/${it.sg.clips.length}`;
     const fb=el.querySelector('.rev-full'); fb.dataset.open='rp:'+c.game; fb.hidden=!SEASON.feeds[c.game];
@@ -11389,6 +11391,7 @@ const BD_SVG={
 const BD_CAT={founding_fan:['Founding fan','loyalty'],season_ticket:['Season ticket','loyalty',1],streak:['On a streak','loyalty',1],every_day:['Every day this week','loyalty'],
   opening_day:['Opening day','loyalty'],final_night:['Grand Final night','loyalty'],true_fan:['True fan','supporter',1],front_office:['Front office regular','supporter',1],
   draft_day:['Draft day','supporter'],scouts_pick:['Scout’s pick','supporter'],called_vote:['Called the vote','supporter'],upset_caller:['Upset caller','reader'],
+  full_season:['Full season','loyalty',1],called_champion:['Called the champion','reader'],
   perfect_day:['Perfect day','reader'],combo:['Combo','reader'],top_league:['Top of the league','reader'],top10:['Top 10','reader'],
   league_founder:['League founder','community'],recruiter:['Recruiter','community'],newsroom:['Newsroom','community',1],insights_pro:['Insights Pro','pro']};
 const BD_TIERS=['Bronze','Silver','Gold','Legend'];
