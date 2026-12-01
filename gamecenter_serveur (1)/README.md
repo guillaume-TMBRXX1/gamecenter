@@ -4008,6 +4008,29 @@ demi-finales et sa finale ne sont plus montrés (les paris déjà posés se règ
 - **Tests** : `test_saison28_serveur.py` (classe `DeuxSemainesDeSaison` : fin, ouverture, semaine en cours pendant le match
   de 02:00) ; `test_front_office`, `test_draft`, `test_classement` inchangés.
 
+### 139. Saison de 28 jours, S-4 : le site — calendrier par journée, qualifiés, tableau à 8, vedette, pause (01/12/2026)
+
+`programme/Saison_28_jours_plan.md`. Rien ne change pour les semaines du lundi (avant le 04/12) : tout passe par `S28`.
+
+- **Jour de saison** (`s28DayOf`) : la date de Bruxelles 6 h plus tôt, comptée depuis `season.start` (le match de 02:00 reste
+  sur la journée de la veille) ; `s28Phase` (1-17 saison, 18-20 pause, 21-22 quarts, 23 demi-finales, 24 finale, 25-28
+  hors-saison, ou `season.phases`) ; `S28_PO` et `s28When` (dates et heures des playoffs, comme `moteur/saison28.PLAYOFFS`).
+- **Schedule** : rangé par jour de saison (« Matchday 3 · Sunday 6 December », « Quarter-finals », « Rest day »,
+  « Off-season ») ; chaque match dit « ★ Featured », « Division », « Conference » ou « Inter-conf. » (au lieu de « Slot N ») ;
+  « 02:00 +1 » ; les jours sans match de la semaine ont leur ligne (pause : quand reprennent les quarts ; hors-saison :
+  draft, retraites, bilan, début de la saison suivante).
+- **Standings** : « Playoff picture » sous les divisions — les 8 qualifiés « if the season ended today » (`s28Seeds` :
+  4 champions de division puis les 4 meilleurs autres, comme `tetes_de_serie` ; `season.seeds` dès qu'elles existent), les
+  2 suivants (« Next in line »), et le tableau à 8 (`s28Bracket` : QF 1-8, 4-5, 2-7, 3-6, demi-finales, Grande Finale,
+  dates ; un match de playoffs du calendrier y prend sa place avec score et replay). Pastille de tête de série dans les
+  tableaux de division. Plus de carte Futures dans une semaine de saison (les futures y sont fermés).
+- **Live** : bandeau sous le titre (`s28Strip`, toutes les 15 s) — la prochaine vedette (21:00 ou 02:00) ou le prochain
+  match de playoffs avec son compte à rebours (« On now » et « Watch live » pendant le match) ; pendant la pause, « Rest
+  day N of 3 » et les deux premiers quarts ; au hors-saison, le champion et le début de la saison suivante.
+- **Serveur** : `public_game` transmet `journee` et `featured` (la page ne les recevait pas).
+- **Tests** : `test_saison28_serveur.py` (journée et vedette transmises) ; captures locales semaine 1 (06/12 19:40) et
+  semaine 3 d'essai (pause du 21/12) validées avant la PR.
+
 ### Annexe — `.github/workflows/semaine.yml`
 
 ```yaml

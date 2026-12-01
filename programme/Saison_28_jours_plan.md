@@ -137,7 +137,7 @@ Ordre de grandeur : 6 à 8 PR, dont S-3 et S-5 les plus lourdes.
   l'ouvrent le vendredi 00:00 en fermant la semaine 10.
 - ✅ **Pour le 04/12** : S-1 et S-2 (PR #186, fusionnée le 30/11 ; README section 137).
 - **Pour le 11/12 (semaine 2)** : ✅ S-3 (README section 138) ; le classement cumulé de la saison (notebook, serveur, site), « Season 1 · Week 2 ».
-- **Pour le 18/12 (semaine 3)** : la pause, les têtes de série à 8 et les quarts de finale.
+- **Pour le 18/12 (semaine 3)** : la pause, les têtes de série à 8 et les quarts de finale. Site prêt (S-4, README section 139 : calendrier par journée, pause, « Playoff picture », tableau à 8) ; reste le notebook (pause, têtes de série, quarts) et le serveur (`teams_known` des quarts et demi-finales).
 - **Pour le 25/12 (semaine 4)** : demi-finales, Grande Finale, hors-saison (draft, retraites, bilan), la saison 2 qui
   démarre le vendredi 01/01/2027.
 

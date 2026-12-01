@@ -261,6 +261,7 @@ class Week:
     def public_game(self, g, t):
         st, known = self.status(g, t), self.teams_known(g, t)
         out = {k: g[k] for k in ("id", "phase", "slot", "kickoff", "feed")}
+        out.update({k: g[k] for k in ("journee", "featured") if k in g})   # S-4 : journée et vedette (saison de 28 jours)
         out.update(home=g["home"] if known else None, away=g["away"] if known else None,
                    odds=g.get("odds") if known else None, status=st)
         if st == "final":

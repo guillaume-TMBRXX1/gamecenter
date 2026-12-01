@@ -1164,6 +1164,36 @@
   .legend i.t{background:var(--ink-3);border-color:var(--ink-3)}
   .st-two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:16px}
   .bracket{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin-top:6px}
+  /* S-4 : saison de 28 jours — calendrier par journée, qualifiés, tableau à 8, bandeau de Live */
+  .sch-date{font-style:normal;font-weight:500;letter-spacing:.06em;color:var(--ink-3)}
+  .sch-feat{color:var(--pink)} .sch-t small{margin-left:3px;font:600 9.5px var(--f-ui);color:var(--ink-3);vertical-align:super}
+  .sch-off .sch-offh{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-height:44px;padding:4px 0}
+  .sch-off .sch-h{margin:0} .sch-off .sch-sum{color:var(--ink-3)}
+  .seed-pill{display:inline-grid;place-items:center;min-width:18px;height:18px;margin-left:6px;padding:0 4px;border-radius:9px;background:var(--cyan);color:#fff;font:700 10.5px/1 var(--f-ui);vertical-align:middle}
+  .st-po .pp-grid{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.6fr);gap:20px;align-items:start}
+  .pp-list{list-style:none;margin:0;padding:0}
+  .pp-r{display:grid;grid-template-columns:24px 40px minmax(0,1fr) auto;column-gap:8px;align-items:center;min-height:40px;border-top:1px solid var(--line);font-size:13px}
+  .pp-r:first-child{border-top:0} .pp-r b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pp-r .badge{display:inline-grid;width:34px;height:22px}
+  .pp-s{font:700 italic 15px var(--f-display);color:var(--cyan)} .pp-r.out .pp-s{color:var(--ink-3)} .pp-r.out b{color:var(--ink-2);font-weight:500}
+  .pp-rec{font:500 12px var(--f-mono);color:var(--ink-2)}
+  .pp-tag{grid-column:3/-1;font:500 11px var(--f-ui);color:var(--ink-3);margin-top:-6px;padding-bottom:6px}
+  .pp-r:nth-child(-n+4):not(.out) .pp-tag{color:var(--ink-2)}
+  .pp-cut{margin:12px 0 2px;font:600 10.5px var(--f-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);border-top:1px dashed var(--line);padding-top:10px}
+  .bk8{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:center}
+  .bk-col{display:flex;flex-direction:column;gap:10px;min-width:0}
+  .bk-cap{font:600 10.5px var(--f-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3)}
+  .bk-s{font-style:normal;font:700 10.5px var(--f-ui);color:var(--ink-3);margin-right:6px;display:inline-block;min-width:10px}
+  .bk-t em{font-style:normal;color:var(--ink-3)} .bk-t>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .bk-final{box-shadow:var(--neu-in),inset 0 0 0 1.5px var(--cyan)}
+  .s28-strip{display:flex;align-items:center;gap:14px;justify-content:space-between;margin:0 0 14px;padding:10px 16px;border-radius:var(--r-md);background:var(--card);border:1px solid var(--line)}
+  .s28-strip p{margin:0;font-size:13.5px;color:var(--ink-2);min-width:0} .s28-strip p b{color:var(--ink);font-weight:600}
+  .s28-strip .label{margin-right:10px;color:var(--pink)} .s28-strip.pause .label,.s28-strip.off .label{color:var(--cyan)}
+  .s28-strip em{font-style:normal;color:var(--ink-3);margin:0 4px} .s28-cd{margin-left:8px;font:600 12.5px var(--f-mono);color:var(--ink-2);white-space:nowrap}
+  .s28-strip .dot{width:6px;height:6px;margin-right:6px;vertical-align:middle;background:var(--pink)}
+  .s28-strip .chip-btn,.s28-strip .link{flex:none}
+  @media (max-width:900px){ .st-po .pp-grid{grid-template-columns:minmax(0,1fr)} }
+  @media (max-width:640px){ .bk8{grid-template-columns:minmax(0,1fr)} .s28-strip{flex-direction:column;align-items:flex-start;gap:8px} }
   .bk-g{background:var(--l1);border-radius:var(--r-md);box-shadow:var(--neu-in);padding:10px 12px;display:flex;flex-direction:column;gap:6px;min-width:0}
   .bk-h{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
   .bk-when{font:500 10.5px var(--f-mono);color:var(--ink-3);white-space:nowrap}
@@ -2143,7 +2173,7 @@
   .sch-day>summary::-webkit-details-marker{display:none}
   .sch-day>summary .sch-h{margin:0;padding:0;flex:none}
   .sch-day>summary .sch-sum{font:600 12px var(--f-ui);color:var(--ink-3);flex:1;min-width:0}
-  .sch-day>summary .sch-today{font:800 10px/1 var(--f-display);font-stretch:80%;letter-spacing:.1em;background:var(--ink);color:var(--bg,#fff);border-radius:3px;padding:3px 5px}
+  .sch-day>summary .sch-today,.sch-off .sch-today{font:800 10px/1 var(--f-display);font-stretch:80%;letter-spacing:.1em;background:var(--ink);color:var(--bg,#fff);border-radius:3px;padding:3px 5px}
   .sch-day>summary::after{content:'';width:8px;height:8px;border-right:2px solid var(--ink-3);border-bottom:2px solid var(--ink-3);transform:rotate(45deg);margin:0 6px 4px 0;transition:transform .15s}
   .sch-day[open]>summary::after{transform:rotate(-135deg);margin-bottom:-4px}
   .sch-day>summary:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
@@ -3045,6 +3075,7 @@
         <button type="button" role="tab" data-seg="results" aria-selected="false">Results <span class="cnt"></span></button>
       </div>
     </div>
+    <div class="s28-strip" id="s28Strip" aria-live="polite" hidden></div>
 
     <div class="moments" aria-label="Big plays">
       <span class="label">Big plays</span>
@@ -7654,6 +7685,17 @@ const wkName=()=>S28?`Season ${S28.number} · Week ${S28.week}`:'Week '+SW.week.
 const W_SHOW_END=S28?Date.parse(SW.week.start+'T12:00:00Z')+6*864e5:W_END;
 const LOCK_DAY=SEASON?new Intl.DateTimeFormat('en-GB',{weekday:'long',timeZone:'Europe/Brussels'}).format(new Date(LOCK)):'Friday';
 const matchday=slot=>S28?(S28.days[0]-1+slot):slot;
+/* S-4 (README section 139) : la saison de 28 jours sur le site. Un « jour de saison » (1 à 28) par date de Bruxelles, le
+   match de 02:00 restant sur la journée de la veille ; 1-17 saison régulière (journée = jour), 18-20 pause, 21-22 quarts,
+   23 demi-finales, 24 Grande Finale, 25-28 hors-saison (moteur/saison28.py). */
+const S28_D0=S28?Date.parse(S28.start+'T12:00:00Z'):0;
+const s28DayMs=d=>S28_D0+(d-1)*864e5;                          /* midi UTC du jour d : sa date à Bruxelles */
+const fmtIso=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Brussels',year:'numeric',month:'2-digit',day:'2-digit'});
+const s28DayOf=ms=>Math.round((Date.parse(fmtIso.format(new Date(ms-6*36e5))+'T12:00:00Z')-S28_D0)/864e5)+1;
+const s28Phase=d=>(S28&&S28.phases&&S28.phases[d])||(d<=17?'regular':d<=20?'pause':d<=22?'quarterfinal':d===23?'semifinal':d===24?'ai_bowl':'offseason');
+const S28_PO=[['QF1',21,'21:00',[1,8]],['QF4',21,'02:00',[4,5]],['QF2',22,'21:00',[2,7]],['QF3',22,'02:00',[3,6]],
+  ['SF1',23,'21:00',['QF1','QF4']],['SF2',23,'02:00',['QF2','QF3']],['FINAL',24,'21:00',['SF1','SF2']]];
+const s28When=(d,h)=>h==='02:00'?`${dStr(s28DayMs(d))} night · 02:00`:`${dStr(s28DayMs(d))} · ${h}`;   /* 02:00 : la nuit qui suit ce jour */
 const CLOCK={demo:false,base:0,at:0};
 function nowMs(){ if(SERVER) return Date.now()+SRV_OFF; return CLOCK.demo ? CLOCK.base+(Date.now()-CLOCK.at) : Date.now(); }
 const fmtT=new Intl.DateTimeFormat('en-GB',{timeZone:TZ,hour:'2-digit',minute:'2-digit'});
@@ -7665,7 +7707,7 @@ const tStr=ms=>fmtT.format(new Date(ms)), dStr=ms=>fmtD.format(new Date(ms));
 const wRange=()=>{ const f=o=>new Intl.DateTimeFormat('en-GB',Object.assign({timeZone:TZ},o)); const a=f({day:'numeric'}).format(new Date(W_FIRST)), b=f({day:'numeric',month:'short'}).format(new Date(W_SHOW_END)); return a+'–'+b; };
 const STYLE_EN={CTX:['Balanced, adaptive, versatile','intelligence, instinct, adaptation'],VEC:['Offensive, aggressive, pass-first','precision, calculation, risk-taking'],AEG:['Defensive, methodical, controlled','protection, anticipation, discipline'],MNL:['Physical, run-first, power','brute force, efficiency, dominance'],AXM:['Precise, efficient, technical (West Coast)','execution, timing, efficiency'],GLT:['Aggressive, disruptive, unpredictable (blitz)','pressure, chaos, takeaways'],CPH:['Dynamic, elusive, deceptive (option)','mobility, reads, deception'],NVA:['Explosive, vertical, high-risk (big play)','explosiveness, arm talent, shot plays'],PLS:['Tempo, no-huddle, relentless rhythm','speed, rhythm, wearing the defense down'],ONX:['Opportunistic ball-hawk defense','instinct, reading the QB, takeaways'],FRG:['Physical, dominant in the trenches','line play, power, pocket control'],MRD:['Strategic, territorial, patient','field position, special teams, discipline'],APX:['Clinical red-zone finishers','finishing, compressed space, situational calls'],LTC:['Modern spread and RPO','spacing, numbers, make every defender choose'],ZPH:['Air raid, passing volume','vision, distribution, insistence'],BST:['Lockdown coverage defense','secondary, discipline, deny the first option'],GRZ:['Run-erasing defense, balanced offense','gap discipline, tackling, pursuit'],MRG:['Play-action and misdirection','fakes, motion, manipulating the defense'],GMB:['Bold fourth-down decision makers','calculated risk, situations, momentum'],PRM:['Positionless, matchup hunters','versatility, motion, pre-snap reads'],SPK:['Young, fast and rising','potential, speed, daring'],CTD:['Veteran, poised, mistake-free','experience, reading, composure'],TDL:['Wide zone and bootleg','outside zone, movement play-action, rhythm'],CMT:['Special teams and speed','returns, coverage, long field goals']};
 const tStyle=T=>(STYLE_EN[T.abbr]||[T.style])[0], tIdent=T=>(STYLE_EN[T.abbr]||[0,T.identity])[1];
-const PHASE={regular:'Regular season',semifinal:(SW&&SW.week&&SW.week.league)?'Conference final':'Semi-final',ai_bowl:'Grand Final'};
+const PHASE={regular:'Regular season',quarterfinal:'Quarter-final',semifinal:(SW&&SW.week&&SW.week.league&&!S28)?'Conference final':'Semi-final',ai_bowl:'Grand Final'};
 function gStatus(g,t){ return t<g.ko?'upcoming':t<g.end?'live':'final'; }
 function revealed(g,t){
   if(g.phase==='regular') return true;
@@ -8430,38 +8472,105 @@ function schToggleBet(id){
       setTimeout(()=>{ const r=gm.getBoundingClientRect(); if(r.bottom+170>innerHeight) gm.scrollIntoView({behavior:REDUCED?'auto':'smooth',block:'nearest'}); },REDUCED?0:280); } }
   el._k=null;
 }
+/* S-4 : dans la saison de 28 jours, le calendrier se range par jour de saison (« Matchday 3 · Sunday 6 December », le match
+   de 02:00 avec sa journée), les jours sans match (pause, hors-saison) ont leur ligne */
+const schKey=g=>S28?'d'+(g.phase==='regular'&&g.journee?g.journee:s28DayOf(g.ko)):dayKey(g.ko);
+const schToday=t=>S28?'d'+s28DayOf(t):dayKey(t);
+function schHead(k){
+  if(!S28) return esc(k);
+  const d=+k.slice(1), ph=s28Phase(d), date=fmtDay.format(new Date(s28DayMs(d)));
+  const lab=ph==='regular'?`Matchday ${d}`:ph==='quarterfinal'?'Quarter-finals':ph==='semifinal'?'Semi-finals':ph==='ai_bowl'?'Grand Final':ph==='pause'?'Rest day':'Off-season';
+  return `${lab} <span class="sch-date">· ${esc(date)}</span>`;
+}
+const LG_OF=(()=>{ const m={}, L=SW&&SW.week&&SW.week.league; if(L) for(const [c,ds] of Object.entries(L)) for(const [d,ts] of Object.entries(ds)) for(const a of ts) m[a]=[c,d]; return m; })();
+function schTag(g){
+  if(g.phase!=='regular') return esc(PHASE[g.phase]||g.phase);
+  if(!S28) return 'Slot '+g.slot;
+  if(g.featured) return '<span class="sch-feat">★ Featured</span>';
+  const A=LG_OF[g.away], H=LG_OF[g.home];
+  return !A||!H?'':A[1]===H[1]?'Division':A[0]===H[0]?'Conference':'Inter-conf.';
+}
+const schTime=ms=>esc(tStr(ms))+(S28&&s28DayOf(ms)!==s28DayOf(ms+6*36e5)?'<small title="After midnight, Brussels">+1</small>':'');
 function schOpenDefault(t){                      /* today ; before the week or on a day off: the next day with games */
-  const td=dayKey(t), ds=[...new Set(SCHED.map(g=>dayKey(g.ko)))];
+  const td=schToday(t), ds=[...new Set(SCHED.map(schKey))];
   if(ds.includes(td)) return td;
   const nx=SCHED.filter(g=>g.ko>=t).sort((a,b)=>a.ko-b.ko)[0];
-  return nx?dayKey(nx.ko):ds[ds.length-1];
+  return nx?schKey(nx):ds[ds.length-1];
 }
 function schDaySum(list,t){
   const n={live:0,final:0,upcoming:0}; for(const g of list) n[gStatus(g,t)]++;
   const parts=[n.live?`${n.live} live`:'',n.final?`${n.final} final`:'',n.upcoming?`${n.upcoming} to come`:''].filter(Boolean);
   return `${list.length} game${list.length>1?'s':''} · ${parts.join(' · ')}`;
 }
+function schOffDay(d,t){
+  const ph=s28Phase(d), nxt=S28.number+1;
+  const txt=ph==='pause'?`No games · the regular season is over, the top 8 rest. Quarter-finals from ${esc(s28When(21,'21:00'))}.`
+    :ph==='offseason'?`No games · the draft, retirements and the season review. Season ${nxt} starts ${esc(fmtDay.format(new Date(s28DayMs(29))))}.`:'No games.';
+  return `<div class="sch-day sch-off"><div class="sch-offh"><h3 class="sch-h">${schHead('d'+d)}</h3>${s28DayOf(t)===d?'<span class="sch-today">TODAY</span>':''}<span class="sch-sum">${txt}</span></div></div>`;
+}
+/* S-4 : les 8 qualifiés « si la saison s'arrêtait ce soir » — les 4 champions de division (1 à 4, par leur rang), puis les
+   4 meilleurs des autres (5 à 8), comme moteur/saison28.tetes_de_serie ; les têtes de série du moteur dès qu'elles existent */
+function s28Seeds(table){
+  const L=SW.week&&SW.week.league; if(!L) return [];
+  const rk={}; table.forEach((r,i)=>rk[r.team]=i);
+  if(S28.seeds&&S28.seeds.length===8) return S28.seeds.map((a,i)=>({team:a,seed:i+1,div:i<4?LG_OF[a][1]:null,set:true}));
+  const champs=Object.values(L).flatMap(ds=>Object.entries(ds).map(([d,ts])=>[ts.slice().sort((a,b)=>rk[a]-rk[b])[0],d])).sort((a,b)=>rk[a[0]]-rk[b[0]]);
+  const others=table.map(r=>r.team).filter(a=>!champs.some(c=>c[0]===a));
+  return [...champs.map(([a,d])=>({team:a,div:d})),...others.slice(0,4).map(a=>({team:a,div:null}))].map((x,i)=>Object.assign(x,{seed:i+1,set:false}))
+    .concat(others.slice(4,6).map(a=>({team:a,div:null,seed:null,out:true})));
+}
+/* le tableau à 8 : les quarts d'après les têtes de série, puis les vainqueurs ; un match déjà au calendrier (semaines 3 et 4)
+   se reconnaît à son jour et son heure, avec son score et son replay */
+function s28Bracket(seeds,t){
+  const bySeed=s=>(seeds.find(x=>x.seed===s)||{}).team, win={}, out={};
+  const real=(d,h)=>SCHED.find(g=>g.phase!=='regular'&&s28DayOf(g.ko)===d&&tStr(g.ko)===h);
+  for(const [k,d,h,w] of S28_PO){
+    const g=real(d,h), sc=g?scoreAt(g,t):null, st=g?gStatus(g,t):'upcoming';
+    let A,H;
+    if(g&&revealed(g,t)){ A=g.away; H=g.home; }
+    else if(typeof w[0]==='number'){ H=bySeed(w[0]); A=bySeed(w[1]); }
+    else { H=win[w[0]]; A=win[w[1]]; }
+    if(g&&st==='final'&&sc&&sc.home!==sc.away) win[k]=sc.home>sc.away?g.home:g.away;
+    const seedOf=a=>{ const x=seeds.find(y=>y.team===a); return x&&x.seed; };
+    const line=(a,side,lab)=>`<div class="bk-t${win[k]&&win[k]===a?' win':''}"><span>${a?`<i class="bk-s">${seedOf(a)||''}</i>${esc(TEAMS[a].name)}`:`<em>${esc(lab)}</em>`}</span><b>${sc&&st!=='upcoming'?sc[side]:''}</b></div>`;
+    const lab=typeof w[0]==='number'?null:w.map(x=>'Winner '+x.replace('QF','QF ').replace('SF','SF '));
+    out[k]=`<div class="bk-g${k==='FINAL'?' bk-final':''}"><div class="bk-h"><span class="label">${k==='FINAL'?'Grand Final':k.replace(/(\d)/,' $1')}</span><span class="bk-when">${esc(s28When(d,h))}</span></div>
+      ${A||H?line(A,'away','')+line(H,'home',''):line(null,'home',lab[0])+line(null,'away',lab[1])}${g&&st!=='upcoming'?`<button class="link" type="button" data-sched="${g.id}">${st==='live'?'Watch live →':'Replay →'}</button>`:''}</div>`;
+  }
+  return `<div class="bk8"><div class="bk-col"><span class="bk-cap">Quarter-finals</span>${out.QF1}${out.QF4}${out.QF2}${out.QF3}</div>
+    <div class="bk-col"><span class="bk-cap">Semi-finals</span>${out.SF1}${out.SF2}</div><div class="bk-col"><span class="bk-cap">Grand Final</span>${out.FINAL}</div></div>`;
+}
+function s28PlayoffCard(S,t){
+  const seeds=s28Seeds(S.table), rec=a=>{ const r=S.table.find(x=>x.team===a); return r?`${r.w}-${r.l}${r.t?'-'+r.t:''}`:''; };
+  const set=seeds.length&&seeds[0].set;
+  const li=x=>`<li class="pp-r${x.out?' out':''}"><span class="pp-s">${x.seed||'–'}</span><span class="badge" data-tm="${x.team}">${TEAMS[x.team].abbr}</span><b>${esc(TEAMS[x.team].name)}</b><span class="pp-rec">${rec(x.team)}</span><span class="pp-tag">${x.div?esc(x.div)+' champion':x.out?'In the hunt':'Best record'}</span></li>`;
+  return `<div class="card st-po"><div class="card-h"><h2>Playoff picture</h2><span class="label">${set?'Seeds set · the top 8 after matchday 17':S.slot?`If the season ended today · after matchday ${matchday(S.slot)} of 17`:'After the first matchday'}</span></div>
+    <div class="pp-grid"><div><ol class="pp-list">${seeds.filter(x=>!x.out).map(li).join('')}</ol>${seeds.some(x=>x.out)?`<p class="pp-cut">Next in line</p><ol class="pp-list">${seeds.filter(x=>x.out).map(li).join('')}</ol>`:''}
+      <p class="np-note">Seeds 1–4: the four division champions. Seeds 5–8: the next best records. The higher seed hosts every round.</p></div>
+    ${s28Bracket(seeds,t)}</div></div>`;
+}
 function renderSchedule(t){
   const el=document.getElementById('viewSchedule');
   if(!el._tg){ el._tg=true; el.addEventListener('toggle',e=>{ const d=e.target; if(d.classList&&d.classList.contains('sch-day')) SCH_OPEN[d.dataset.day]=d.open; },true); }
-  if(SCH_OPEN_DAY!==dayKey(t)){ SCH_OPEN={}; SCH_OPEN_DAY=dayKey(t); }   /* a new day: yesterday closes */
+  if(SCH_OPEN_DAY!==schToday(t)){ SCH_OPEN={}; SCH_OPEN_DAY=schToday(t); }   /* a new day: yesterday closes */
   const days={}, def=schOpenDefault(t);
   for(const g of SCHED){ const st=gStatus(g,t);
     if(SCH_FILTER==='upcoming'&&st!=='upcoming') continue; if(SCH_FILTER==='results'&&st==='upcoming') continue;
     if(SCH_TEAM&&!(revealed(g,t)&&(g.home===SCH_TEAM||g.away===SCH_TEAM))) continue;
-    (days[dayKey(g.ko)]=days[dayKey(g.ko)]||[]).push(g); }
-  if(SCH_FILTER==='results'&&!SCH_TEAM&&!days[dayKey(t)]&&SCHED.some(g=>isToday(g,t))) days[dayKey(t)]=[];   /* today, before the first kickoff */
-  const order=Object.keys(days).sort((a,b)=>Math.min(...(days[a].length?days[a]:SCHED.filter(g=>dayKey(g.ko)===a)).map(g=>g.ko))-Math.min(...(days[b].length?days[b]:SCHED.filter(g=>dayKey(g.ko)===b)).map(g=>g.ko)));
-  const rows=order.map(d=>[d,days[d]]).map(([d,list])=>{ const open=d in SCH_OPEN?SCH_OPEN[d]:SCH_TEAM?true:d===def;
-    const first=SCHED.filter(g=>dayKey(g.ko)===d).sort((a,b)=>a.ko-b.ko)[0];
-    return `<details class="sch-day" data-day="${esc(d)}"${open?' open':''}><summary><h3 class="sch-h">${esc(d)}</h3>${d===dayKey(t)?'<span class="sch-today">TODAY</span>':''}<span class="sch-sum">${list.length?schDaySum(list,t):`No results yet · first kickoff ${esc(tStr(first.ko))}`}</span></summary>${list.map(g=>{
+    (days[schKey(g)]=days[schKey(g)]||[]).push(g); }
+  if(SCH_FILTER==='results'&&!SCH_TEAM&&!days[schToday(t)]&&SCHED.some(g=>schKey(g)===schToday(t))) days[schToday(t)]=[];
+  const offDays=S28&&SCH_FILTER==='all'&&!SCH_TEAM?S28.days.filter(d=>!SCHED.some(g=>schKey(g)==='d'+d)):[];   /* today, before the first kickoff */
+  const order=S28?[...Object.keys(days),...offDays.map(d=>'d'+d)].sort((a,b)=>a.slice(1)-b.slice(1)):Object.keys(days).sort((a,b)=>Math.min(...(days[a].length?days[a]:SCHED.filter(g=>dayKey(g.ko)===a)).map(g=>g.ko))-Math.min(...(days[b].length?days[b]:SCHED.filter(g=>dayKey(g.ko)===b)).map(g=>g.ko)));
+  const rows=order.map(d=>[d,days[d]]).map(([d,list])=>{ if(!list) return schOffDay(+d.slice(1),t); const open=d in SCH_OPEN?SCH_OPEN[d]:SCH_TEAM?true:d===def;
+    const first=SCHED.filter(g=>schKey(g)===d).sort((a,b)=>a.ko-b.ko)[0];
+    return `<details class="sch-day" data-day="${esc(d)}"${open?' open':''}><summary><h3 class="sch-h">${schHead(d)}</h3>${d===schToday(t)?'<span class="sch-today">TODAY</span>':''}<span class="sch-sum">${list.length?schDaySum(list,t):`No results yet · first kickoff ${esc(tStr(first.ko))}`}</span></summary>${list.map(g=>{
       const st=gStatus(g,t), o=g.odds||{}, rv=revealed(g,t), A=rv?TEAMS[g.away].abbr:'TBD', H=rv?TEAMS[g.home].abbr:'TBD';
       const act= st==='upcoming' ? `<span class="sch-acts">${rv?bellBtn(g):''}${rv&&o.ml?`<span class="sch-bet">${schOdd(g,'away',t)}${schOdd(g,'home',t)}</span>`:`<span class="sch-odds">Odds at the lock</span>`}</span>` :
         `<button class="chip-btn sch-go" type="button" data-sched="${g.id}">${st==='live'?'Watch live':'Replay'}</button>`;
       const bet=SCH_PLUS&&st==='upcoming'&&rv&&o.ml, opn=bet&&SCH_BET===g.id;
       const m=bet?`<button type="button" class="sch-m sch-mb" data-schbet="${g.id}" aria-expanded="${opn}" aria-controls="schb-${g.id}" title="Bet on this game">${schName(g,'away',t)}<em>@</em>${schName(g,'home',t)}${rivOf(g.away,g.home)?' <span class="riv-pill">Rivalry</span>':''}<i class="sch-car" aria-hidden="true"></i></button>`
         :`<span class="sch-m">${schName(g,'away',t)}<em>@</em>${schName(g,'home',t)}${rv&&rivOf(g.away,g.home)?' <span class="riv-pill">Rivalry</span>':''}</span>`;
-      const row=`<div class="sch-row ${st}"><span class="sch-t">${esc(tStr(g.ko))}</span><span class="sch-ph">${g.phase==='regular'?'Slot '+g.slot:esc(PHASE[g.phase])}</span>
+      const row=`<div class="sch-row ${st}"><span class="sch-t">${schTime(g.ko)}</span><span class="sch-ph">${schTag(g)}</span>
         ${m}${statusCell(g,t)}${act}</div>`;
       return bet?`<div class="sch-game${opn?' open':''}" data-g="${g.id}" style="--ta:var(--t-${g.away.toLowerCase()});--th:var(--t-${g.home.toLowerCase()})">${row}${schMarketsHTML(g,t).replace('class="sch-drop"',opn?'class="sch-drop"':'class="sch-drop" inert')}</div>`:row; }).join('')}</details>`; }).join('');
   const key='sch|'+SCH_FILTER+'|'+SCH_TEAM+'|'+SCH_BET+'|'+JSON.stringify(SCH_OPEN)+'|'+SCHED.map(g=>gStatus(g,t)[0]).join('')+'|'+Math.floor(t/60000)+'|'+slip.picks.map(p=>p.key).join(',')+'|'+(t>=WEEK_OPEN)+'|'+pushSig();
@@ -8476,7 +8585,8 @@ function renderStandings(t){
   const key='st|'+S.slot+'|'+F.after_slot+'|'+SCHED.filter(g=>g.phase!=='regular').map(g=>gStatus(g,t)[0]).join('')+'|'+locked+'|'+anyLive(t)+'|'+slip.picks.map(p=>p.key).join(',')+'|'+(t>=WEEK_OPEN);
   if(el._k===key) return; el._k=key;
   const LG=SW.week&&SW.week.league;   /* étape 6, 24 équipes : conférences et divisions (bible, section 14) */
-  const row=r=>{ const T=TEAMS[r.team]; return `<tr><td class="rk${r.rank===1&&r.gp?' top':''}">${r.rank}</td><th scope="row"><span class="badge">${T.abbr}</span> ${esc(T.name)}</th>
+  const SEED=S28&&LG&&S.slot?Object.fromEntries(s28Seeds(S.table).filter(x=>x.seed).map(x=>[x.team,x.seed])):{};   /* S-4 : tête de série du moment */
+  const row=r=>{ const T=TEAMS[r.team]; return `<tr${SEED[r.team]?' class="in-po"':''}><td class="rk${r.rank===1&&r.gp?' top':''}">${r.rank}</td><th scope="row"><span class="badge">${T.abbr}</span> ${esc(T.name)}${SEED[r.team]?` <span class="seed-pill" title="Seed ${SEED[r.team]} if the season ended today">${SEED[r.team]}</span>`:''}</th>
     <td>${r.w}</td><td>${r.l}</td><td>${r.t}</td><td>${r.pct.toFixed(3)}</td><td>${r.pf}</td><td>${r.pa}</td><td class="${r.diff>=0?'pos-d':'neg-d'}">${r.diff>=0?'+':MINUS}${Math.abs(r.diff)}</td>
     <td>${r.home}</td><td>${r.away}</td><td>${r.streak||'—'}</td><td>${formDots(r.last5)}</td><td class="tbk">${r.tiebreak?({h2h:'head-to-head',diff:'point diff',pf:'points for',tirage:'draw'}[r.tiebreak]||r.tiebreak):''}</td></tr>`; };
   const tb=S.table.map(row).join('');
@@ -8490,9 +8600,9 @@ function renderStandings(t){
       ${st!=='upcoming'?`<button class="link" type="button" data-sched="${g.id}">${st==='live'?'Watch live →':'Replay →'}</button>`:''}</div>`; };
   const mk=(m,lab)=>`<tr><th scope="row">${lab}</th>${Object.keys(SW.teams).map(a=>`<td>${futOdd(m,a,t)}</td>`).join('')}</tr>`;
   el.innerHTML=`<div class="view-head"><h2>Standings</h2><p class="eyebrow">${locked?'<b>Locked</b> · final regular-season table · seeds set for the playoffs':`${S28?`After matchday ${matchday(S.slot)} of 17`:`After ${S.slot} of ${NSLOTS} rounds · locks Friday 23:30`}`}</p></div>
-    ${divTables}<div class="card">${LG?'<div class="card-h"><h2>League</h2><span class="label"># = league rank</span></div>':''}<div class="st-scroll"><table class="tst stand">${thead}<tbody>${tb}</tbody></table></div>
+    ${divTables}${S28&&LG?s28PlayoffCard(S,t):''}<div class="card">${LG?'<div class="card-h"><h2>League</h2><span class="label"># = league rank</span></div>':''}<div class="st-scroll"><table class="tst stand">${thead}<tbody>${tb}</tbody></table></div>
     <p class="np-note">Tiebreakers: win percentage (ties count half) → head-to-head among tied teams → point differential → points scored → draw.</p></div>
-    ${!po.length?'':`<div class="st-two"><div class="card"><div class="card-h"><h2>Playoffs</h2><span class="label">${locked?'Seeds set':'Seeds after the lock'}</span></div><div class="bracket">${bx(po[0])}${bx(po[1])}${bx(po[2])}</div></div>
+    ${!po.length||S28?'':`<div class="st-two"><div class="card"><div class="card-h"><h2>Playoffs</h2><span class="label">${locked?'Seeds set':'Seeds after the lock'}</span></div><div class="bracket">${bx(po[0])}${bx(po[1])}${bx(po[2])}</div></div>
     <div class="card"><div class="card-h"><h2>Futures</h2><span class="label">Engine odds · ${F.after_slot?`after slot ${F.after_slot}`:'before the week'}</span></div>
       <div class="st-scroll">${Object.keys(SW.teams).length>4
         ? `<table class="tst fut"><thead><tr><th scope="col">Team</th><th>Reg. season</th><th>Grand Final berth</th><th>Grand Final</th></tr></thead>
@@ -9739,6 +9849,7 @@ function seasonBoot(){
   setInterval(()=>seasonRefresh(false),1000);
   if(SERVER){ joinRefresh(); chatInit(); insInit(); bdInit(); bdFromUrl(); serverWalletLoad(); setInterval(serverPoll,3000); serverPoll(); pushInit(); watchFromUrl(); joinFromUrl(); if(FO_ON) drFromUrl(); }
   if(SERVER&&SERVER.accueil) welcomeInit();
+  if(S28){ s28Tick(nowMs()); setInterval(()=>s28Tick(nowMs()),15000); }   /* S-4 : le bandeau de la saison de 28 jours */
   mesureVu();   /* section 131 */
 }
 /* Première visite (étape 9.3) : un match tout de suite — en direct s'il y en a un, sinon le dernier match terminé en replay,
@@ -9761,6 +9872,32 @@ function welcomeTick(t){
   const nx=P.next, mins=nx?Math.max(1,Math.round((nx.ko-t)/60e3)):0, dans=mins>=60?`${Math.floor(mins/60)} h ${String(mins%60).padStart(2,'0')}`:`${mins} min`;
   setTxt(n,P.kind==='live'?`${TEAMS[P.s.away].name} vs ${TEAMS[P.s.home].name} · on the field right now`
     :nx?`No game live right now · next kickoff ${dStr(nx.ko)} ${tStr(nx.ko)} Brussels, in ${dans}`:'');
+}
+/* S-4 : sous le titre de Live, la prochaine vedette (21:00 ou 02:00) et son compte à rebours ; pendant la pause et le
+   hors-saison, ce qui se passe et quand le jeu reprend */
+function s28Strip(t){
+  if(!S28) return null;
+  const d=s28DayOf(t), ph=s28Phase(d), when=ms=>{ const m=Math.max(1,Math.round((ms-t)/60e3)); return m>=60*24?`in ${Math.floor(m/1440)} d ${Math.floor(m%1440/60)} h`:m>=60?`in ${Math.floor(m/60)} h ${String(m%60).padStart(2,'0')}`:`in ${m} min`; };
+  if(ph==='pause'&&!SCHED.some(g=>gStatus(g,t)==='live')){
+    const seeds=s28Seeds(standingsAt(t).table), nm=s=>{ const x=seeds.find(y=>y.seed===s); return x?esc(TEAMS[x.team].name):'—'; };
+    return {k:'pause',h:`<span class="label">Rest day ${d-17} of 3</span><b>The regular season is over.</b> The quarter-finals start ${esc(dStr(s28DayMs(21)))} at 21:00 with ${nm(1)} vs ${nm(8)}, then ${nm(4)} vs ${nm(5)} at 02:00.`,go:'standings',btn:'Playoff picture'};
+  }
+  if(ph==='offseason'){
+    const ch=S28.champion||SW.champion;
+    return {k:'off',h:`<span class="label">Off-season · day ${d-24} of 4</span>${ch&&TEAMS[ch]?`<b>${esc(TEAMS[ch].name)}</b> are the Season ${S28.number} champions. `:''}The draft, retirements and the season review fill the week · Season ${S28.number+1} starts ${esc(fmtDay.format(new Date(s28DayMs(29))))}.`,go:'standings',btn:'Final standings'};
+  }
+  const g=SCHED.filter(g=>(g.featured||g.phase!=='regular')&&gStatus(g,t)!=='final').sort((a,b)=>a.ko-b.ko)[0];
+  if(!g) return null;
+  const st=gStatus(g,t), rv=revealed(g,t), m=rv?`${esc(TEAMS[g.away].name)} <em>@</em> ${esc(TEAMS[g.home].name)}`:'Teams known after the previous round';
+  const lab=g.phase==='regular'?`★ Featured · ${esc(tStr(g.ko))}`:`${esc(PHASE[g.phase])} · ${esc(tStr(g.ko))}`;
+  return {k:'feat:'+g.id+':'+st,h:`<span class="label">${lab}</span><b>${m}</b> <span class="s28-cd">${st==='live'?'<i class="dot pulse"></i>On now':esc(when(g.ko))}</span>`,sched:st==='live'?g.id:null,btn:st==='live'?'Watch live':null,go:st==='live'?null:'schedule'};
+}
+function s28Tick(t){
+  const el=document.getElementById('s28Strip'); if(!el) return;
+  const x=s28Strip(t); if(!x){ el.hidden=true; return; }
+  const html=`<p>${x.h}</p>${x.sched?`<button class="chip-btn" type="button" data-sched="${x.sched}">${x.btn}</button>`:x.btn?`<button class="chip-btn" type="button" data-view-go="${x.go}">${x.btn}</button>`:`<button class="link" type="button" data-view-go="schedule">Schedule →</button>`}`;
+  if(el._h!==html){ el._h=html; el.innerHTML=html; el.className='s28-strip '+x.k.split(':')[0]; }
+  el.hidden=false;
 }
 function welcomeSeen(){ lsSet('gc-welcome-v1',1); document.documentElement.classList.add('gc-seen'); }
 /* ---------- section 131 (20/11/2026) : des personnes, et des personnes qui reviennent ----------
