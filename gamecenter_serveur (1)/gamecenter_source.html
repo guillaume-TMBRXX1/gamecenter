@@ -8547,7 +8547,7 @@ function s28Bracket(seeds,t){
     const line=(a,side,lab)=>`<div class="bk-t${win[k]&&win[k]===a?' win':''}"><span>${a?`<i class="bk-s">${seedOf(a)||''}</i>${esc(TEAMS[a].name)}`:`<em>${esc(lab)}</em>`}</span><b>${sc&&st!=='upcoming'?sc[side]:''}</b></div>`;
     const lab=typeof w[0]==='number'?null:w.map(x=>'Winner '+x.replace('QF','QF ').replace('SF','SF '));
     out[k]=`<div class="bk-g${k==='FINAL'?' bk-final':''}"><div class="bk-h"><span class="label">${k==='FINAL'?'Grand Final':k.replace(/(\d)/,' $1')}</span><span class="bk-when">${esc(s28When(d,h))}</span></div>
-      ${A||H?line(A,'away','')+line(H,'home',''):line(null,'home',lab[0])+line(null,'away',lab[1])}${g&&st!=='upcoming'?`<button class="link" type="button" data-sched="${g.id}">${st==='live'?'Watch live →':'Replay →'}</button>`:''}</div>`;
+      ${A||H?line(A,'away',lab?lab[1]:'')+line(H,'home',lab?lab[0]:''):line(null,'home',lab[0])+line(null,'away',lab[1])}${g&&st!=='upcoming'?`<button class="link" type="button" data-sched="${g.id}">${st==='live'?'Watch live →':'Replay →'}</button>`:''}</div>`;
   }
   return `<div class="bk8"><div class="bk-col"><span class="bk-cap">Quarter-finals</span>${out.QF1}${out.QF4}${out.QF2}${out.QF3}</div>
     <div class="bk-col"><span class="bk-cap">Semi-finals</span>${out.SF1}${out.SF2}</div><div class="bk-col"><span class="bk-cap">Grand Final</span>${out.FINAL}</div></div>`;
