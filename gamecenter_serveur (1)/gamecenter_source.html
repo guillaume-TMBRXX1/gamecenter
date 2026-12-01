@@ -7695,7 +7695,7 @@ const S28=SW&&SW.season||null, WK_DAY=S28?'Friday':'Monday';
 const wkName=()=>S28?`Season ${S28.number} · Week ${S28.week}`:'Week '+SW.week.index;
 const W_SHOW_END=S28?Date.parse(SW.week.start+'T12:00:00Z')+6*864e5:W_END;
 const LOCK_DAY=SEASON?new Intl.DateTimeFormat('en-GB',{weekday:'long',timeZone:'Europe/Brussels'}).format(new Date(LOCK)):'Friday';
-const matchday=slot=>S28?(S28.days[0]-1+slot):slot;
+const matchday=slot=>S28?Math.min(17,S28.days[0]-1+slot):slot;
 /* S-4 (README section 139) : la saison de 28 jours sur le site. Un « jour de saison » (1 à 28) par date de Bruxelles, le
    match de 02:00 restant sur la journée de la veille ; 1-17 saison régulière (journée = jour), 18-20 pause, 21-22 quarts,
    23 demi-finales, 24 Grande Finale, 25-28 hors-saison (moteur/saison28.py). */
@@ -7723,6 +7723,7 @@ function gStatus(g,t){ return t<g.ko?'upcoming':t<g.end?'live':'final'; }
 function revealed(g,t){
   if(g.phase==='regular') return true;
   if(!g.home) return false;
+  if(S28&&SERVER) return true;          /* S-5b : le serveur ne transmet les équipes d'un match de playoffs qu'une fois connues */
   if(g.phase==='semifinal') return t>=LOCK;
   return SCHED.every(x=>x.phase!=='semifinal'||gStatus(x,t)==='final');
 }
@@ -7777,6 +7778,7 @@ function schName(g,side,t){ const n=teamLabel(g,side,t); return revealed(g,t)?`<
 function completedSlots(t){ let s=0; const n=Math.min(NSLOTS,SW.standings_by_slot.length);   /* tous les créneaux (23 à 24 équipes), jamais au-delà des classements reçus */
   for(let k=1;k<=n;k++){ if(SCHED.filter(g=>g.slot===k).every(g=>gStatus(g,t)==='final')) s=k; else break; } return s; }
 function standingsAt(t){
+  if(S28&&!NSLOTS&&SW.standings) return {table:SW.standings,slot:1};   /* S-5b : semaine 4, le classement final de la saison */
   const s=completedSlots(t);
   if(s>0) return {table:SW.standings_by_slot[s-1].table,slot:s};
   return {table:Object.keys(SW.teams).map((a,i)=>({rank:i+1,team:a,gp:0,w:0,l:0,t:0,pct:0,pf:0,pa:0,diff:0,home:'0-0-0',away:'0-0-0',streak:'',last5:'',tiebreak:null})),slot:0};
@@ -8283,6 +8285,7 @@ function nwVisual(a,big){
     return `<div class="nw-v nw-v-inj" data-tm="${esc(v.team)}"><span class="num">${v.number!=null?esc(v.number):esc(v.pos)}</span><div class="who"><span class="out">OUT · ${esc((v.part||'injury').toUpperCase())}</span><b>${esc(v.name)}</b><span>${esc(v.pos)} · ${esc(T.name||v.team)}</span><div class="wks" aria-label="${v.weeks} weeks out">${Array.from({length:Math.min(6,v.weeks)},()=>'<i class="o"></i>').join('')}<em>${v.weeks} week${v.weeks>1?'s':''}</em></div></div></div>`; }
   if(v.type==='rivalry'&&a.score){ const s=a.score, r=v.record;
     return `<div class="nw-v nw-v-riv"><div class="sd${s.as<s.hs?' l':''}"><span class="badge" data-tm="${s.away}">${esc((TEAMS[s.away]||{}).abbr||s.away)}</span><b>${s.as}</b></div><div class="mid"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 16.5V21M7 4h10v5a5 5 0 01-10 0zM17 5.5h2.5v1.5a3 3 0 01-3 3M7 5.5H4.5v1.5a3 3 0 003 3"/></svg><span>${esc(v.trophy)}</span>${r?`<small>Series ${r[s.away]||0}–${r[s.home]||0}${r.ties?'–'+r.ties:''}</small>`:''}</div><div class="sd${s.hs<s.as?' l':''}"><span class="badge" data-tm="${s.home}">${esc((TEAMS[s.home]||{}).abbr||s.home)}</span><b>${s.hs}</b></div></div>`; }
+  if(v.type==='final'&&a.score) return `<div class="nw-v nw-v-wp nw-v-fin">${nwScore(a.score)}<div class="nw-wp"><div class="l"><span>${esc(v.label||'Grand Final')}</span><b>${esc(TEAMS[v.champion]?TEAMS[v.champion].name:'')}</b></div></div></div>`;   /* S-5b */
   if(v.type==='moves') return `<div class="nw-v nw-v-mv">${v.rows.map(r=>`<div class="row"><span class="badge" data-tm="${esc(r.team)}">${esc((TEAMS[r.team]||{}).abbr||r.team)}</span><span class="mv-pos">${esc(r.pos||'')}</span><s>${esc(r.out||'')}</s><span class="ar">→</span><b>${esc(r.in||'')}</b><em>${r.by==='fans'?'Fans':''}</em></div>`).join('')}</div>`;   /* S-5a */
   if(v.type==='bars') return `<div class="nw-v nw-v-ats">${v.rows.map((r,i)=>{ const p=r.w/Math.max(1,r.w+r.l); return `<div class="row${i===v.rows.length-1?' bad':''}"><span>${nwTm(r.team)}</span><span class="nw-bar"><i style="width:${(p*100).toFixed(1)}%"></i><em></em></span><b>${r.w}–${r.l}</b></div>`; }).join('')}<div class="ax"><span></span><span>50% cover</span><span></span></div></div>`;
   if(v.type==='streak') return `<div class="nw-v nw-v-form ${a.kind==='cold'?'cold':''}"><div class="lbl"><span>This week, latest last</span><span>${nwTm(v.team)}</span></div><div class="strk">${v.seq.split('').map(c=>`<i class="${c}">${c}</i>`).join('')}</div><div class="big">${a.kind==='cold'?'L':'W'}${v.n}</div></div>`;
@@ -8316,7 +8319,7 @@ function renderArticle(el,a,t){
   el.innerHTML=`<div class="nw-art"><button class="nw-back" type="button" data-nw-back>← News</button>
   <article class="card ${k[1]}">${nwMeta(a)}<h1 class="nw-title">${esc(a.title)}</h1>
     <div class="nw-meta">${a.score?`${nwTm(a.score.away)} ${a.score.as} – ${a.score.hs} ${nwTm(a.score.home)}${a.score.ot?' (OT)':''}`:(a.teams||[]).map(nwTm).join(' ')} · ${esc(nwDay(a.day,t))} · ${a.week===SW.week.index?esc(wkName()):'Week '+esc(a.week)}</div>
-    <div class="fig">${nwVisual(a,true)}</div>
+    ${(()=>{ const v=nwVisual(a,true); return v?`<div class="fig">${v}</div>`:''; })()}
     <div class="cols"><div>${(a.body&&a.body.length?a.body:[a.dek]).map(p=>`<p class="txt">${esc(p)}</p>`).join('')}
       ${a.game?`<p class="txt"><a href="/games/${encodeURIComponent(a.game)}">Full game recap →</a></p>`:''}</div>
       <div class="side">${nwQuestion(a)}${(a.teams||[]).slice(0,2).map(x=>nwNext(x,t)).join('')}</div></div>
@@ -8543,6 +8546,7 @@ function s28Bracket(seeds,t){
     else if(typeof w[0]==='number'){ H=bySeed(w[0]); A=bySeed(w[1]); }
     else { H=win[w[0]]; A=win[w[1]]; }
     if(g&&st==='final'&&sc&&sc.home!==sc.away) win[k]=sc.home>sc.away?g.home:g.away;
+    else if(!g&&S28.playoffs&&S28.playoffs[k]) win[k]=S28.playoffs[k];      /* joué la semaine d'avant */
     const seedOf=a=>{ const x=seeds.find(y=>y.team===a); return x&&x.seed; };
     const line=(a,side,lab)=>`<div class="bk-t${win[k]&&win[k]===a?' win':''}"><span>${a?`<i class="bk-s">${seedOf(a)||''}</i>${esc(TEAMS[a].name)}`:`<em>${esc(lab)}</em>`}</span><b>${sc&&st!=='upcoming'?sc[side]:''}</b></div>`;
     const lab=typeof w[0]==='number'?null:w.map(x=>'Winner '+x.replace('QF','QF ').replace('SF','SF '));

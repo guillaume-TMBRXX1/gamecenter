@@ -91,8 +91,8 @@ AGE_RETRAITE_DEFAUT = 35.0
 AGE_DECLIN, DECLIN_RETRAITE = 32.0, 10
 # S-5a (saison de 28 jours, décision de Guillaume du 01/12/2026 : « une saison vivante ») : dans une semaine de saison,
 # QUOTA_RETRAITES = (min, max) titulaires partent chaque semaine dans la ligue (nombre tiré dans le flux
-# « retraites|<semaine>|ligue »). Moins de partants naturels : les titulaires les plus usés (âge, puis déclin) dès
-# AGE_QUOTA ans complètent, un seul par franchise ; plus : les plus âgés partent, les autres la semaine d'après.
+# « retraites|<semaine>|ligue »). Moins de partants naturels : les titulaires les plus usés (âge rapporté à celui de retraite du poste, puis déclin) dès
+# AGE_QUOTA ans (équivalent receveur) complètent, un seul par franchise ; plus : les plus âgés partent, les autres la semaine d'après.
 # None (défaut, semaines du lundi) : les règles d'âge et de déclin seules. Les remplaçants du banc ne comptent pas.
 # (0, 0) (S-5b, playoffs) : effectifs gelés, personne ne part (banc compris) ; ils partent la semaine d'après.
 QUOTA_RETRAITES = None
@@ -630,8 +630,10 @@ def recrue(j, pid, semaines, cle, noms, pris=()):
 
 
 def usure(j, semaines):
-    """Score d'usure d'un joueur (S-5a) : son âge, plus 2 ans pour DECLIN_RETRAITE points d'OVR perdus sous sa base."""
-    return age(j, semaines) + 2.0 * max(0, ovr(j["base"]) - ovr(notes_effectives(j))) / DECLIN_RETRAITE
+    """Score d'usure d'un joueur (S-5a) : son âge ramené à l'âge de retraite de son poste (un kicker de 37 ans, qui joue
+    jusqu'à 40, compte comme un receveur de 32), plus 2 ans pour DECLIN_RETRAITE points d'OVR perdus sous sa base."""
+    a = age(j, semaines) + AGE_RETRAITE_DEFAUT - AGE_RETRAITE.get(j["pos"], AGE_RETRAITE_DEFAUT)
+    return a + 2.0 * max(0, ovr(j["base"]) - ovr(notes_effectives(j))) / DECLIN_RETRAITE
 
 
 def _quota(etat, cle, partants, quota):
@@ -648,7 +650,8 @@ def _quota(etat, cle, partants, quota):
         tit = tit[:n]
     else:
         equipes = {J[p]["team"] for p in tit}
-        for p in sorted((p for p, j in J.items() if not j.get("banc") and p not in tit and age(j, sem) >= AGE_QUOTA),
+        for p in sorted((p for p, j in J.items() if not j.get("banc") and p not in tit
+                         and age(j, sem) + AGE_RETRAITE_DEFAUT - AGE_RETRAITE.get(j["pos"], AGE_RETRAITE_DEFAUT) >= AGE_QUOTA),
                         key=lambda p: (-usure(J[p], sem), p)):
             if len(tit) >= n:
                 break

@@ -534,5 +534,6 @@ def bilan_saison(semaines, teams, at, week):
                     title=f"Season {s.get('number')}: the {_nom(teams, champ)} are champions",
                     dek=f"{_nom(teams, champ)} {sc} {_nom(teams, perd)} in the Grand Final · the season in numbers.",
                     body=corps, teams=[champ, perd], impact=9, game=fin.get("id"),
+                    visual={"type": "final", "label": f"Season {s.get('number')} champions", "champion": champ},
                     score={"home": fin["home"], "away": fin["away"], "hs": r["home"], "as": r["away"],
                            "ot": bool(r.get("overtime"))})
