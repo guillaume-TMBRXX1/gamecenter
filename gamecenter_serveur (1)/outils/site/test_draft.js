@@ -143,7 +143,10 @@ const login=async pseudo=>{ const c=(await api('/account/login',{pseudo,password
     await p.click('#viewMyteam [data-drvote]'); await p.waitForSelector('#viewMyteam .fo-msg.ok',{timeout:10000});
     check(((await api('/draft?token='+A1.token)).json.my_picks||{}).CTX_WR1==='potentiel','choix enregistré sur le serveur');
     await p.click('#viewMyteam [data-drprof="intelligence"]');
-    check(/instead/.test(await p.textContent('#viewMyteam [data-drvote]')),'« Draft … instead » pour changer');
+    /* 01/12/2026 : le texte du bouton est lu une fois la page redessinée (sur les machines de GitHub, la lecture juste
+       après le clic tombait parfois avant : « Pick saved » au lieu de « … instead ») */
+    const instead=await p.waitForFunction(()=>/instead/.test((document.querySelector('#viewMyteam [data-drvote]')||{}).textContent||''),null,{timeout:5000}).then(()=>true,()=>false);
+    check(instead,'« Draft … instead » pour changer');
     await p.click('#viewMyteam [data-drvote]'); await p.waitForSelector('#viewMyteam .fo-msg.ok',{timeout:10000});
     check(((await api('/draft?token='+A1.token)).json.my_picks||{}).CTX_WR1==='intelligence','choix changé');
     check(/Your pick/.test(await texte(p,'#viewMyteam [data-drprof="intelligence"]')),'« Your pick » sur le prospect choisi');
