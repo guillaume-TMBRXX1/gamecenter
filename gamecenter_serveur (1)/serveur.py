@@ -2198,7 +2198,27 @@ def api_me(token: str = ""):
     if feat:
         L = dict(L, badge=feat)                      # BD-2 : son badge mis en avant
     return {"name": p["name"], "account": bool(p.get("login")), "fav_team": p.get("fav_team"), "week": w.start, "now": t,
-            "season": season, "carry": wallet_on(w), "refill": {"amount": REFILL, "ok": refill_ok(w, L) is None}, **L}
+            "season": season, "carry": wallet_on(w), "refill": {"amount": REFILL, "ok": refill_ok(w, L) is None},
+            "carried": paris_de_saison_reportes(p["id"], w, t), **L}
+
+
+def paris_de_saison_reportes(pid, w, t):
+    """S-5c : les paris de saison pris les semaines précédentes de la même saison (ouverts ou réglés), réglés par leur
+    semaine : {…pari, st, ret, season_week}. Déjà comptés dans la base du portefeuille : la page les affiche à part."""
+    if not w.season:
+        return []
+    weeks = {x.start: x for x in load_weeks().values()}
+    with db() as c:
+        rows = [bet_row(r) for r in c.execute("SELECT * FROM bets WHERE player=? AND week<? AND key LIKE 'sfut:%'",
+                                              (pid, w.start))]
+    out = []
+    for b in rows:
+        bw = weeks.get(b["week"])
+        if bw is None or (bw.season or {}).get("number") != w.season.get("number") or b["pt"] > t:
+            continue
+        st, ret = bw.settle(b, t)
+        out.append(dict(b, st=st, ret=ret, season_week=bw.season.get("week")))
+    return sorted(out, key=lambda b: b["pt"])
 
 
 # ------------------------------------------------------------------ badges (BD-1, programme/Badges_plan.md)

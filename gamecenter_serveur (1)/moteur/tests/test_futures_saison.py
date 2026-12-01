@@ -137,6 +137,34 @@ class Serveur(unittest.TestCase):
         self.assertEqual(w.settle(b, apres), ("won", 40.0))
 
 
+    def test_paris_des_semaines_precedentes(self):
+        """« My bets » : un pari de saison pris en semaine 3 apparaît dans la semaine 4, réglé par sa semaine."""
+        w = self.w
+        dst = os.path.join(self.tmp, "week_2026-12-25")
+        os.mkdir(dst)
+        os.symlink(os.path.join(ts.SEMAINES[-1], "games"), os.path.join(dst, "games"))
+        d = json.loads(json.dumps(self.doc))
+        d["week"]["start"] = "2099-01-01"
+        d["season"]["week"] = 4
+        with open(os.path.join(dst, "week.json"), "w", encoding="utf-8") as fh:
+            json.dump(d, fh)
+        w4 = serveur.Week(dst)
+        fin = next(g for g in w.sched if g["phase"] == "ai_bowl")
+        r = fin["result"]
+        champ = fin["home"] if r["home"] > r["away"] else fin["away"]
+        with serveur.db() as c:
+            c.execute("INSERT INTO bets(id, player, week, key, price_dec, line, stake, pt, title, sub) "
+                      "VALUES('sf-essai', 'joueur-sfut', ?, ?, 5.0, NULL, 10, ?, 't', 's')",
+                      (w.start, f"sfut:champion:{champ}", w.sched[0]["ko"] - 1))
+        try:
+            out = serveur.paris_de_saison_reportes("joueur-sfut", w4, fin["end"] + 1)
+            self.assertEqual([(b["id"], b["st"], b["ret"], b["season_week"]) for b in out], [("sf-essai", "won", 50.0, 3)])
+            self.assertEqual(serveur.paris_de_saison_reportes("joueur-sfut", w, fin["end"] + 1), [])   # pas sa propre semaine
+        finally:
+            with serveur.db() as c:
+                c.execute("DELETE FROM bets WHERE id='sf-essai'")
+
+
 @unittest.skipUnless(serveur is not None, "serveur.py non importable")
 class Combines(unittest.TestCase):
     def test_pas_en_combine(self):

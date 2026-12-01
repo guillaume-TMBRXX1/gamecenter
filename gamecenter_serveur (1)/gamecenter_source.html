@@ -10548,11 +10548,27 @@ function seasonSetClockHook(){
 
 /* ---------- My bets ---------- */
 let BET_FILTER='all';
+/* S-5c : les paris de saison pris les semaines précédentes (ouverts ou réglés) — déjà dans le solde de départ de la
+   semaine (portefeuille reporté) : affichés à part, sans compter dans le solde, le P/L ni le taux de réussite d'ici */
+function carriedRows(t){
+  return (WAL.carried||[]).map(b=>{ const r=settle(b,t), st=r.st==='open'&&b.sst&&b.sst!=='open'?b.sst:r.st, ret=r.st==='open'&&b.sst&&b.sst!=='open'?b.sret:r.ret; return Object.assign({},b,{st,ret}); });
+}
+function carriedHTML(CR,t){
+  if(!CR.length) return '';
+  const tr=CR.map(r=>`<tr class="bt-${r.st}"><td class="tl bt-when">${r.swk?`Week ${r.swk}`:''}<small>${esc(dStr(r.pt))}</small></td>
+      <th scope="row" class="tl"><span class="bt-t">${esc(r.title)}</span><small>${esc(r.sub)} · ${esc(betContext(r,t))}</small></th>
+      <td>${fmtO(r.price)}</td><td>${money(r.stake)}</td><td><span class="bt-st ${r.st}">${ST_LAB[r.st]||r.st}</span></td>
+      <td class="bt-ret">${r.st==='open'?money(r2(r.stake*betDec(r))):money(r.ret)}${r.st==='open'?'<small>to return</small>':''}</td></tr>`).join('');
+  const open=CR.filter(r=>r.st==='open').length;
+  return `<div class="card bt-card bt-carried"><div class="card-h"><h2>Season futures from earlier weeks</h2><span class="label">${open} open · the stake left your balance the week you placed it; the winnings land when it settles</span></div>
+    <div class="st-scroll"><table class="tst bets"><thead><tr><th class="tl">Placed</th><th scope="col" class="tl">Bet</th><th>Odds</th><th>Stake</th><th>Result</th><th>Return</th></tr></thead><tbody>${tr}</tbody></table></div></div>`;
+}
 function renderBets(t){
   const el=document.getElementById('viewBets'), L=ledger(t);
   const rows=L.rows.filter(r=>BET_FILTER==='all'||(BET_FILTER==='open'?r.st==='open':r.st!=='open'));
   if(SERVER){ leaderboardLoad(false); histLoad(); }
-  const key='bets|'+BET_FILTER+'|'+L.rows.map(r=>r.id+r.st).join(',')+'|'+Math.floor(t/1e4)+'|'+CLOCK.demo+'|'+cashSig(L.rows,t)+'|'+(HIST.sel||'')+(HIST.data[HIST.sel]?1:0)+((HIST.list||[]).map(w=>w.week).join());
+  const CR=carriedRows(t);
+  const key='bets|'+BET_FILTER+'|'+CR.map(r=>r.id+r.st).join(',')+'|'+L.rows.map(r=>r.id+r.st).join(',')+'|'+Math.floor(t/1e4)+'|'+CLOCK.demo+'|'+cashSig(L.rows,t)+'|'+(HIST.sel||'')+(HIST.data[HIST.sel]?1:0)+((HIST.list||[]).map(w=>w.week).join());
   if(el._k===key) return; el._k=key;
   if(SERVER&&HIST.sel){ el.innerHTML=pastHTML(); return; }
   const hit=L.won+L.lost?Math.round(L.won/(L.won+L.lost)*100)+'%':'—';
@@ -10575,6 +10591,7 @@ function renderBets(t){
       ${rows.length?`<div class="st-scroll"><table class="tst bets"><thead><tr><th class="tl">Placed</th><th scope="col" class="tl">Bet</th><th>Odds</th><th>Stake</th><th>Result</th><th>Return</th><th aria-label="Game"></th></tr></thead><tbody>${tr}</tbody></table></div>`
         : `<div class="st-empty"><b>${L.rows.length?'Nothing in this filter':'No bets yet this week'}</b>${L.rows.length?'Switch the filter to see your other bets.':'Tap any price on the board, the schedule or the futures table, then place it from the slip.'}${L.rows.length?'':'<div><button class="chip-btn bt-go" type="button" data-view-go="live">Go to the board</button></div>'}</div>`}
     </div>
+    ${carriedHTML(CR,t)}
     ${SERVER?`<div class="card bt-card"><div class="card-h"><h2>Leaderboard</h2><div class="seg" role="tablist" aria-label="Leaderboard">${[['week',`${wkName()}`],['season','Season']].map(([k,l])=>`<button type="button" role="tab" data-lbscope="${k}" aria-selected="${LB.scope===k}">${l}</button>`).join('')}</div></div><div id="lbBox">${leaderboardHTML()}</div></div>`:''}
     <div class="card bt-rules"><span class="label">House rules</span><ul>
       <li>${SERVER&&WALLET_CARRY?`You start with $${BANKROLL.toLocaleString('en-US')}. Your balance carries over from one week to the next. Once it is empty and no bet is open, refill it with $${REFILL_AMT.toLocaleString('en-US')} from the wallet card.`:`$${BANKROLL.toLocaleString('en-US')} every Monday at 00:00 (Brussels). What is left of last week, and any bet still open, is lost at the reset.`}</li>
@@ -11233,7 +11250,7 @@ function fromServerBet(b){ return {id:b.id,key:b.key,price:amOf(b.price_dec),dec
   cash:b.cashed_at!=null?{at:b.cashed_at,amt:b.cashed_amt}:null}; }
 async function serverWalletLoad(){
   if(!PLAYER||!PLAYER.token){ WAL={bets:[]}; return; }
-  try{ const me=await api('/me?token='+encodeURIComponent(PLAYER.token)); PLAYER.name=me.name; PLAYER.account=!!me.account; PLAYER.fav_team=me.fav_team||null; PLAYER.season=me.season||null; lsSet(PLAYER_KEY,{token:PLAYER.token,name:PLAYER.name,account:PLAYER.account,fav_team:PLAYER.fav_team}); WALLET_BASE=me.base!=null?me.base:BANKROLL; WALLET_CARRY=!!me.carry; if(me.refill) REFILL_AMT=me.refill.amount; WAL={bets:me.bets.map(fromServerBet)}; markSeen(nowMs()); BET_SIG=''; renderSlip(); renderView(true); if(typeof bdAuto==='function') bdAuto(); }
+  try{ const me=await api('/me?token='+encodeURIComponent(PLAYER.token)); PLAYER.name=me.name; PLAYER.account=!!me.account; PLAYER.fav_team=me.fav_team||null; PLAYER.season=me.season||null; lsSet(PLAYER_KEY,{token:PLAYER.token,name:PLAYER.name,account:PLAYER.account,fav_team:PLAYER.fav_team}); WALLET_BASE=me.base!=null?me.base:BANKROLL; WALLET_CARRY=!!me.carry; if(me.refill) REFILL_AMT=me.refill.amount; WAL={bets:me.bets.map(fromServerBet),carried:(me.carried||[]).map(b=>Object.assign(fromServerBet(b),{sst:b.st,sret:b.ret,swk:b.season_week}))}; markSeen(nowMs()); BET_SIG=''; renderSlip(); renderView(true); if(typeof bdAuto==='function') bdAuto(); }
   catch(e){ if(e.status===401){ PLAYER=null; WAL={bets:[]}; WALLET_BASE=BANKROLL; try{ localStorage.removeItem(PLAYER_KEY); }catch(_){} BET_SIG=''; renderSlip(); renderView(true); } }
 }
 async function ensurePlayer(){
