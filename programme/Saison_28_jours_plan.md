@@ -141,6 +141,33 @@ Ordre de grandeur : 6 à 8 PR, dont S-3 et S-5 les plus lourdes.
 - **Pour le 25/12 (semaine 4)** : demi-finales, Grande Finale, hors-saison (draft, retraites, bilan), la saison 2 qui
   démarre le vendredi 01/01/2027.
 
+## 7 ter. Une saison vivante : S-5 (décidé par Guillaume, 01/12/2026)
+
+L'idée : après chaque fin de semaine, des retraites, des drafts et des votes qui s'intègrent à la saison et en changent
+légèrement la dynamique. Le moteur fait déjà vieillir les joueurs d'un an toutes les 4 semaines (`developpement.
+SEMAINES_PAR_AN = 4`) : une saison de 28 jours = une année de carrière. Déjà en place (calcul B) : forme,
+développement et blessures reportés ; retraites annoncées et draft des supporters (3 profils) ; un levier de jeu voté par
+semaine ; effet le vendredi suivant. Mais seulement 0 ou 1 retraite par semaine dans la ligue, et une draft ouverte
+11 h 30 (mardi 12:00 → 23:30).
+
+- **S-5a — le cycle des semaines 1→2 et 2→3** (avant le 08/12, première fenêtre de draft ; fait, README section 140 — le vote des supporters était déjà ouvert toute la semaine, seule la draft passe au dimanche 12:00) :
+  - **2 à 4 titulaires à la retraite par semaine** dans la ligue (âge et déclin), le garde-fou d'équilibre (± 0,15 de
+    force) restant en place ;
+  - **annonces visibles dès le vendredi ; draft et vote du dimanche 12:00 au mardi 23:30** ;
+  - **le bilan de la semaine visible le vendredi** (retraites, recrues, choix des supporters) dans News et sur la fiche
+    de la franchise.
+- **Semaine 3** (avant le 16/12, bloquant) : pause, têtes de série, quarts (notebook et serveur).
+- **S-5b — playoffs et hors-saison** (avec la semaine 4, avant le 23/12) :
+  - **effectifs gelés pendant les playoffs** (aucune retraite de la semaine 3 à la finale) ; le vote de la semaine 3→4
+    devient un vote de plan de jeu des playoffs, pour les 8 qualifiés ;
+  - **hors-saison** (jours 25-28) : grande vague de **8 à 12 retraites** révélée après la finale ; **draft de la nouvelle
+    saison : un choix par franchise, les moins bonnes équipes d'abord** (meilleur prospect) ; vote de l'identité de jeu
+    de la saison suivante ; bilan de saison (champion, meilleurs joueurs, retraités célèbres). Vote jusqu'au mardi 23:30
+    du hors-saison, calcul le mercredi, saison 2 le vendredi.
+- **S-5c — le reste** : **paris de saison** (champion, vainqueurs de division, tête de série n° 1 ; ouverts semaines 1 à
+  3, réglés à la finale ; saison 2 si on manque le début de la saison 1) ; « Week in review » en fin de chaque semaine et
+  rétrospective au hors-saison ; badges de saison ; vidéo de fin de saison ; tests navigateur recalés.
+
 ## 7. Points à décider (Guillaume)
 
 1. **La date de la première saison.** La feuille dit vendredi 04/12/2026 : c'est dans 4 jours, pendant la semaine 10 et

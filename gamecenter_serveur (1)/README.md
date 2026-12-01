@@ -4031,6 +4031,28 @@ demi-finales et sa finale ne sont plus montrés (les paris déjà posés se règ
 - **Tests** : `test_saison28_serveur.py` (journée et vedette transmises) ; captures locales semaine 1 (06/12 19:40) et
   semaine 3 d'essai (pause du 21/12) validées avant la PR.
 
+### 140. Saison de 28 jours, S-5a : une saison vivante — retraites chaque semaine, draft du dimanche, bilan du front office (01/12/2026)
+
+`programme/Saison_28_jours_plan.md`, § 7 ter (décisions de Guillaume du 01/12 : « après chaque fin de semaine, des
+retraites, des drafts, des votes qui changent légèrement la dynamique de la saison »). Une saison de 28 jours = une année
+de carrière (`developpement.SEMAINES_PAR_AN = 4`).
+
+- **Retraites** (`moteur/developpement.py`) : `QUOTA_RETRAITES = (min, max)` titulaires partent chaque semaine dans la
+  ligue (nombre tiré dans le flux « retraites|<semaine>|ligue »). Moins de partants naturels (âge du poste, déclin) : les
+  titulaires les plus usés (`usure` : âge + 2 ans par 10 points d'OVR perdus) dès `AGE_QUOTA` = 30 ans complètent, un
+  seul par franchise, marqués `early` (mouvement et annonce de draft) ; plus : les plus usés partent, les autres la
+  semaine d'après. `None` par défaut : semaines du lundi inchangées. Le notebook (`run_week28`) le met à
+  `S28_QUOTA_RETRAITES = (2, 4)` le temps de la fin de semaine. Garde-fou d'équilibre inchangé.
+- **Draft** (`serveur.draft_fenetre`) : dans une semaine de saison, ouverte `DRAFT_JOURS_AVANT_S28` = 2 jours avant le
+  verrou à 12:00 (dimanche 12:00 → mardi 23:30) ; les annonces restent visibles dès le vendredi. Le vote des supporters
+  est déjà ouvert toute la semaine (vendredi → mardi 23:30). Rappel « Remind me » : le jour d'ouverture réel.
+- **Bilan du front office** : `actualites.front_office` — un article « Front office » dans News à l'ouverture de chaque
+  semaine de saison (retraites de la fin de semaine d'avant, banc compris ; recrues de la draft, choix des supporters ou
+  des coordinateurs ; choix des supporters en vigueur), visuel « sortant → recrue », filtre « Front office ». Fiche de
+  la franchise : « New this week » (`public_state.drafted`, semaines de saison).
+- **Tests** : `test_retraites.TestQuota` (complète avec les plus usés, un par franchise ; personne d'assez vieux ; trop
+  de partants attendent ; sans quota rien ne change) ; `test_saison28_serveur` (draft du dimanche, article Front office).
+
 ### Annexe — `.github/workflows/semaine.yml`
 
 ```yaml

@@ -311,6 +311,9 @@ class Week:
             out["fans"] = {"lever": f.get("lever"), "label": f.get("label"), "side": f.get("side"),
                            "applied": {a: {k: r.get(k) for k in ("choice", "source", "votes")}
                                        for a, r in (f.get("applied") or {}).items()}}
+        if d.get("season") and d.get("drafted"):    # S-5a : les recrues arrivées à l'ouverture (fiche de la franchise)
+            out["drafted"] = [{k: x.get(k) for k in ("id", "team", "pos", "retired", "name", "profile", "source", "votes")}
+                              for x in d["drafted"]]
         if cs == self.nslots:
             out["standings"], out["seeds"] = d["standings"], d["seeds"]
         if self.final is not None and self.status(self.final, t) == "final":
@@ -2711,9 +2714,15 @@ DRAFT_RAPPEL_FENETRE = 60 * 60 * 1000                 # un rappel envoyé dans l
 DRAFT_PROFILS = _dr.PROFILS
 
 
+DRAFT_JOURS_AVANT_S28 = 2                             # S-5a : saison de 28 jours, la draft ouvre le dimanche (verrou mardi)
+
+
 def draft_fenetre(w):
-    """(ouverture, fermeture) en ms : le jour du verrou à DRAFT_OUVERTURE, puis le verrou."""
+    """(ouverture, fermeture) en ms : le jour du verrou à DRAFT_OUVERTURE, puis le verrou. Semaine de saison de 28 jours
+    (S-5a, 01/12/2026) : DRAFT_JOURS_AVANT_S28 jours avant le verrou à DRAFT_OUVERTURE (dimanche 12:00 → mardi 23:30)."""
     j = datetime.fromtimestamp(w.lock / 1000, TZ)
+    if getattr(w, "season", None):
+        j = (j - timedelta(days=DRAFT_JOURS_AVANT_S28))
     o = j.replace(hour=DRAFT_OUVERTURE[0], minute=DRAFT_OUVERTURE[1], second=0, microsecond=0)
     return int(o.timestamp() * 1000), w.lock
 
@@ -4896,7 +4905,7 @@ def _news_semaine(w, t):
     jeux = [g for g in w.sched if w.status(g, t) == "final" and w.teams_known(g, t)]
     fini = {g["id"] for g in jeux}
     bl = [x for x in ((w.doc.get("injuries") or {}).get("in_week") or []) if x.get("game") in fini]
-    cle = (w.folder, len(jeux), len(bl), rivalites_on())
+    cle = (w.folder, len(jeux), len(bl), rivalites_on(), bool(w.season and t >= w.open))
     arts = _NEWS_CACHE.get(cle)
     if arts is None:
         def serie(a, b, avant):
@@ -4904,10 +4913,20 @@ def _news_semaine(w, t):
         memo = _NEWS_MEMO.setdefault(w.folder, {})
         arts = _news.edition(jeux, w.doc["teams"], w.doc["week"]["index"], lambda gid: (w.feed(gid), _feuille(w, gid)),
                              serie, bl, memo)
+        if w.season and t >= w.open:                 # S-5a : le bilan du front office, à l'ouverture de la semaine
+            fo = _news.front_office(w.doc, _semaine_avant(w), max(w.open, w.monday), w.doc["week"]["index"])
+            if fo:
+                arts = sorted(arts + [fo], key=lambda a: (a["day"], a["impact"], a["at"]), reverse=True)
         for k in [k for k in _NEWS_CACHE if k[0] == w.folder]:
             del _NEWS_CACHE[k]
         _NEWS_CACHE[cle] = arts
     return arts
+
+
+def _semaine_avant(w):
+    """Le week.json de la semaine d'avant (ses retraites) ou None."""
+    av = [x for x in load_weeks().values() if x.monday < w.monday]
+    return max(av, key=lambda x: x.monday).doc if av else None
 
 
 def news_edition(t=None):

@@ -2723,7 +2723,7 @@
   .tile .brk-acts{display:none}   /* board tile: the final screen stays until the replay takes over */
   /* ---------- Onglet News (section 115) ---------- */
   #viewNews{gap:18px}
-  .k-inj{--k:#D9473B}.k-riv{--k:#7A5AF0}.k-ref{--k:#C27C0E}.k-ats{--k:#178F6A}.k-form{--k:#2C6E9B}.k-ups{--k:#C2367A}.k-down{--k:#7A7B73}
+  .k-inj{--k:#D9473B}.k-riv{--k:#7A5AF0}.k-ref{--k:#C27C0E}.k-ats{--k:#178F6A}.k-form{--k:#2C6E9B}.k-ups{--k:#C2367A}.k-down{--k:#7A7B73}.k-fo{--k:#0E8A9B}
   .nw-filters{display:flex;gap:8px;flex-wrap:wrap}
   .nw-chip{display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:0 13px;border-radius:999px;border:1px solid var(--line-2);background:var(--l1);font:500 12.5px var(--f-ui);color:var(--ink-2);cursor:pointer}
   .nw-chip .n{font:600 11px var(--f-mono);opacity:.6}
@@ -2798,6 +2798,13 @@
   .nw-v-ats .row.bad .nw-bar i{background:#D9473B}
   .nw-v-ats .row b{color:var(--ink);text-align:right}
   .nw-v-ats .ax{display:grid;grid-template-columns:48px 1fr 46px;gap:10px;font:500 10px var(--f-ui);color:var(--ink-3);text-align:center}
+  .nw-v-mv{display:flex;flex-direction:column;justify-content:center;gap:8px;padding:0 18px;min-width:0}
+  .nw-v-mv .row{display:grid;grid-template-columns:38px 30px minmax(0,1fr) 14px minmax(0,1fr) 40px;gap:6px;align-items:center;font-size:12.5px}
+  .nw-v-mv .badge{display:inline-grid;width:34px;height:20px} .nw-v-mv .mv-pos{font:600 10.5px var(--f-ui);color:var(--ink-3)}
+  .nw-v-mv s{color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .nw-v-mv .ar{color:var(--ink-3)}
+  .nw-v-mv b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .nw-v-mv em{font:600 9.5px var(--f-ui);font-style:normal;letter-spacing:.08em;text-transform:uppercase;color:var(--cyan)}
+  .fo-moves{flex-wrap:wrap;row-gap:4px} .fo-moves>b+span{flex-basis:100%;font-size:12px;color:var(--ink-3)}
   .nw-v-form{display:flex;flex-direction:column;justify-content:center;gap:10px;padding:0 20px}
   .nw-v-form .lbl{display:flex;justify-content:space-between;font:500 11px var(--f-ui);color:var(--ink-3)}
   .nw-v-form .strk{display:flex;gap:4px}
@@ -8205,8 +8212,8 @@ const NEWS_ON=!!(SERVER&&SERVER.news), NEWS_SEEN_KEY='gc-news-seen-v1';
 const NEWS={d:null,at:0,busy:false,open:null,filter:'all',seen:new Set((()=>{ const s=lsGet(NEWS_SEEN_KEY); return Array.isArray(s)?s:[]; })()),fresh:new Set(),msg:{}};
 const NEWS_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5h11.5v14a2 2 0 002 2H6.5A1.5 1.5 0 015 19z"/><path d="M16.5 9H19v9.5a2 2 0 01-2 2"/><path d="M8 8.5h5.5M8 12h5.5M8 15.5h3.5"/></svg>';
 const NEWS_KIND={upset:['Upset','k-ups'],ref:['Officiating','k-ref'],rivalry:['Rivalry','k-riv'],injury:['Injury report','k-inj'],
-  ats:['Against the spread','k-ats'],hot:['Form','k-form'],cold:['Falling short','k-down'],playoff:['Playoffs','k-ups'],brief:['Brief','k-down']};
-const NEWS_FILTERS=[['all','All'],['injury','Injuries'],['rivalry','Rivalries'],['ref','Officiating'],['trend','Spreads & form'],['mine','My team']];
+  ats:['Against the spread','k-ats'],hot:['Form','k-form'],cold:['Falling short','k-down'],playoff:['Playoffs','k-ups'],brief:['Brief','k-down'],frontoffice:['Front office','k-fo']};
+const NEWS_FILTERS=[['all','All'],...(S28?[['frontoffice','Front office']]:[]),['injury','Injuries'],['rivalry','Rivalries'],['ref','Officiating'],['trend','Spreads & form'],['mine','My team']];
 const newsMatch=(a,f)=>f==='all'||(f==='trend'?['ats','hot','cold'].includes(a.kind):f==='mine'?!!(PLAYER&&PLAYER.fav_team&&(a.teams||[]).includes(PLAYER.fav_team)):f==='injury'?(a.kind==='injury'||(a.kind==='brief'&&/^.*out \d+ weeks/.test(a.title))):a.kind===f);
 function newsInit(){
   if(!NEWS_ON||document.getElementById('viewNews')) return;
@@ -8272,6 +8279,7 @@ function nwVisual(a,big){
     return `<div class="nw-v nw-v-inj" data-tm="${esc(v.team)}"><span class="num">${v.number!=null?esc(v.number):esc(v.pos)}</span><div class="who"><span class="out">OUT · ${esc((v.part||'injury').toUpperCase())}</span><b>${esc(v.name)}</b><span>${esc(v.pos)} · ${esc(T.name||v.team)}</span><div class="wks" aria-label="${v.weeks} weeks out">${Array.from({length:Math.min(6,v.weeks)},()=>'<i class="o"></i>').join('')}<em>${v.weeks} week${v.weeks>1?'s':''}</em></div></div></div>`; }
   if(v.type==='rivalry'&&a.score){ const s=a.score, r=v.record;
     return `<div class="nw-v nw-v-riv"><div class="sd${s.as<s.hs?' l':''}"><span class="badge" data-tm="${s.away}">${esc((TEAMS[s.away]||{}).abbr||s.away)}</span><b>${s.as}</b></div><div class="mid"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 16.5V21M7 4h10v5a5 5 0 01-10 0zM17 5.5h2.5v1.5a3 3 0 01-3 3M7 5.5H4.5v1.5a3 3 0 003 3"/></svg><span>${esc(v.trophy)}</span>${r?`<small>Series ${r[s.away]||0}–${r[s.home]||0}${r.ties?'–'+r.ties:''}</small>`:''}</div><div class="sd${s.hs<s.as?' l':''}"><span class="badge" data-tm="${s.home}">${esc((TEAMS[s.home]||{}).abbr||s.home)}</span><b>${s.hs}</b></div></div>`; }
+  if(v.type==='moves') return `<div class="nw-v nw-v-mv">${v.rows.map(r=>`<div class="row"><span class="badge" data-tm="${esc(r.team)}">${esc((TEAMS[r.team]||{}).abbr||r.team)}</span><span class="mv-pos">${esc(r.pos||'')}</span><s>${esc(r.out||'')}</s><span class="ar">→</span><b>${esc(r.in||'')}</b><em>${r.by==='fans'?'Fans':''}</em></div>`).join('')}</div>`;   /* S-5a */
   if(v.type==='bars') return `<div class="nw-v nw-v-ats">${v.rows.map((r,i)=>{ const p=r.w/Math.max(1,r.w+r.l); return `<div class="row${i===v.rows.length-1?' bad':''}"><span>${nwTm(r.team)}</span><span class="nw-bar"><i style="width:${(p*100).toFixed(1)}%"></i><em></em></span><b>${r.w}–${r.l}</b></div>`; }).join('')}<div class="ax"><span></span><span>50% cover</span><span></span></div></div>`;
   if(v.type==='streak') return `<div class="nw-v nw-v-form ${a.kind==='cold'?'cold':''}"><div class="lbl"><span>This week, latest last</span><span>${nwTm(v.team)}</span></div><div class="strk">${v.seq.split('').map(c=>`<i class="${c}">${c}</i>`).join('')}</div><div class="big">${a.kind==='cold'?'L':'W'}${v.n}</div></div>`;
   return '';
@@ -8303,7 +8311,7 @@ function renderArticle(el,a,t){
   const k=NEWS_KIND[a.kind]||['',''];
   el.innerHTML=`<div class="nw-art"><button class="nw-back" type="button" data-nw-back>← News</button>
   <article class="card ${k[1]}">${nwMeta(a)}<h1 class="nw-title">${esc(a.title)}</h1>
-    <div class="nw-meta">${a.score?`${nwTm(a.score.away)} ${a.score.as} – ${a.score.hs} ${nwTm(a.score.home)}${a.score.ot?' (OT)':''}`:(a.teams||[]).map(nwTm).join(' ')} · ${esc(nwDay(a.day,t))} · Week ${esc(a.week)}</div>
+    <div class="nw-meta">${a.score?`${nwTm(a.score.away)} ${a.score.as} – ${a.score.hs} ${nwTm(a.score.home)}${a.score.ot?' (OT)':''}`:(a.teams||[]).map(nwTm).join(' ')} · ${esc(nwDay(a.day,t))} · ${a.week===SW.week.index?esc(wkName()):'Week '+esc(a.week)}</div>
     <div class="fig">${nwVisual(a,true)}</div>
     <div class="cols"><div>${(a.body&&a.body.length?a.body:[a.dek]).map(p=>`<p class="txt">${esc(p)}</p>`).join('')}
       ${a.game?`<p class="txt"><a href="/games/${encodeURIComponent(a.game)}">Full game recap →</a></p>`:''}</div>
@@ -8641,7 +8649,7 @@ function teamDetailHTML(abbr,t,mine){
   const up=mine?teamUpcomingRows(abbr,t):'';
   return `<div class="card team-page"><div class="tp-head"><span class="badge lg">${T.abbr}</span><div><h2>${esc(T.name)}</h2><p class="eyebrow"><b>${esc(tStyle(T))}</b> · ${esc(tIdent(T))}${r&&(r.w+r.l+r.t)?` · ${r.w}-${r.l}${r.t?'-'+r.t:''} · #${r.rank}`:''}</p></div></div>
       ${stats}
-      ${!mine?foTeamLineHTML(abbr):''}
+      ${!mine?foTeamLineHTML(abbr):''}${foTeamMovesHTML(abbr)}
       ${RIV_ON?rivTeamPanel(abbr):''}
       ${FP_ON?fpTeamPanel(abbr):''}
       ${(typeof trkOn==='function'&&trkOn())?`<div class="panel" style="margin-bottom:12px"><span class="label">Tracking · this week</span><div data-trkx="team" data-trkx-a="${abbr}">${trkTeamHTML(abbr)}</div></div>`:''}
@@ -8918,6 +8926,12 @@ async function foVote(){
   FO_BUSY=false; renderView(true);
 }
 /* Teams (read-only): what each franchise's fans chose for this week */
+/* S-5a : les recrues arrivées cette semaine (saison de 28 jours ; week.json → drafted) */
+const FO_PROFIL={pret:'Ready now',potentiel:'High ceiling',intelligence:'Football IQ'};
+function foTeamMovesHTML(abbr){
+  const L=(S28&&SW.drafted||[]).filter(x=>x.team===abbr); if(!L.length) return '';
+  return `<div class="fo-line fo-moves"><span class="label">New this week</span>${L.map(x=>`<b>${esc(x.name)}</b><span>${esc(x.pos)} · replaces ${esc(x.retired)} (retired) · ${esc(FO_PROFIL[x.profile]||x.profile||'')} · picked by ${x.source==='fans'?`the fans${x.votes?` (${x.votes} votes)`:''}`:'the coordinators'}</span>`).join('')}</div>`;
+}
 function foTeamLineHTML(abbr){
   const F=FO_ON&&SW.fans, r=F&&F.applied&&F.applied[abbr]; if(!r) return '';
   return `<div class="fo-line"><span class="label">Fans’ plan this week · ${esc(F.label||'')}</span><b>${esc(r.source==='fans'?foLabel(F.lever,r.choice):FO_COORD)}</b><span>${r.votes} vote${r.votes===1?'':'s'}</span></div>`;
@@ -9023,7 +9037,7 @@ function drCountHTML(ms){
   return `<div class="dr-count" role="timer" aria-label="Opens in ${d} days ${h} hours ${mm} minutes"><div><b>${z(d)}</b><span>Day${d===1?'':'s'}</span></div><div><b>${z(h)}</b><span>Hours</span></div><div><b>${z(mm)}</b><span>Min</span></div></div>`;
 }
 function drRemindBtn(){
-  return `<button type="button" class="dr-remind" data-drremind aria-pressed="${!!DR.reminder}"${PUSH.busy?' disabled':''}>${ICON.bell} ${DR.reminder?`Reminder set · ${LOCK_DAY} 12:00`:'Remind me when it opens'}</button>`;
+  return `<button type="button" class="dr-remind" data-drremind aria-pressed="${!!DR.reminder}"${PUSH.busy?' disabled':''}>${ICON.bell} ${DR.reminder?`Reminder set · ${DR.opens_at?esc(foClose(Date.parse(DR.opens_at),true)):LOCK_DAY+' 12:00'}`:'Remind me when it opens'}</button>`;
 }
 function drNames(ds){ const n=ds.map(a=>a.retired); return n.length===1?n[0]:n.slice(0,-1).join(', ')+' and '+n[n.length-1]; }
 function renderDraft(fav,t){

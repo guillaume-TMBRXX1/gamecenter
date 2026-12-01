@@ -107,5 +107,53 @@ class TestTrajectoire(unittest.TestCase):
         self.assertEqual(a, b)
 
 
+
+class TestQuota(unittest.TestCase):
+    """S-5a : dans une semaine de saison de 28 jours, 2 à 4 titulaires partent chaque semaine dans la ligue."""
+    def setUp(self):
+        self.avant = dv.QUOTA_RETRAITES
+        dv.QUOTA_RETRAITES = (2, 4)
+
+    def tearDown(self):
+        dv.QUOTA_RETRAITES = self.avant
+
+    def test_complete_avec_les_plus_uses(self):
+        E = dv.etat_initial(ligue())
+        for pid, j in E["joueurs"].items():
+            j["age0"] = 31.0 if pid.endswith("1") else 25.0
+        E2, rap = avancer(E, 1)
+        mv = rap[0]["retirements"]
+        self.assertTrue(2 <= len(mv) <= 4, mv)
+        self.assertTrue(all(m.get("early") for m in mv))                  # personne n'avait l'âge : tous en avance
+        self.assertEqual(len({m["team"] for m in mv}), len(mv))             # un seul par franchise
+        self.assertTrue(all(m["age"] >= dv.AGE_QUOTA for m in mv))
+        self.assertEqual(avancer(E, 1)[1][0]["retirements"], mv)            # déterministe
+
+    def test_personne_d_assez_vieux(self):
+        E = dv.etat_initial(ligue())
+        for j in E["joueurs"].values():
+            j["age0"] = 25.0
+        self.assertEqual(avancer(E, 1)[1][0]["retirements"], [])
+
+    def test_trop_de_partants_attendent(self):
+        E = dv.etat_initial(ligue())
+        for j in E["joueurs"].values():
+            j["age0"] = 36.0 if j["pos"] == "WR" else 25.0
+        nwr = sum(j["pos"] == "WR" for j in E["joueurs"].values())
+        E, rap = avancer(E, 3)
+        n = [len(r["retirements"]) for r in rap]
+        self.assertTrue(all(2 <= k <= 4 for k in n), n)
+        self.assertFalse(any(m.get("early") for r in rap for m in r["retirements"]))
+        self.assertGreater(nwr, n[0])                                       # les autres restent une semaine de plus
+        self.assertEqual(dv.controler(E, unites), [])
+
+    def test_sans_quota_rien_ne_change(self):
+        dv.QUOTA_RETRAITES = None
+        E = dv.etat_initial(ligue())
+        for j in E["joueurs"].values():
+            j["age0"] = 31.0
+        self.assertEqual(avancer(E, 1)[1][0]["retirements"], [])
+
+
 if __name__ == "__main__":
     unittest.main()
