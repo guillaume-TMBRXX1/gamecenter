@@ -21,7 +21,7 @@ Variables : GC_DATA (dossier des données, défaut ./data) · GC_SITE (gamecente
 Audio System (V0.1, 03/10/2026) : /static/audio/gc-audio.js (modules de static/audio assemblés, versionnés) et /audio/*
 (fichiers sons pré-générés hors ligne, noms à empreinte, cache 1 an). Aucune clé ElevenLabs ici, jamais.
 """
-import bisect, gzip, hashlib, hmac, html, json, os, re, secrets, sqlite3, threading, time, uuid, math
+import bisect, gzip, hashlib, hmac, html, json, os, re, secrets, sqlite3, threading, time, uuid, math, zlib
 from contextlib import asynccontextmanager
 from collections import OrderedDict, defaultdict
 from datetime import datetime, timedelta
@@ -39,6 +39,8 @@ from moteur import recap_semaine as _rev
 from moteur import supporters as _fo
 from moteur import draft as _dr
 from moteur import badges as _badges
+from moteur import futures_saison as _fs
+from moteur import saison28 as _s28
 import pages_franchises as _franchises
 import comptes_rendus as _recaps
 import actualites as _news
@@ -323,6 +325,8 @@ class Week:
     # ---- prix du moment (les mêmes que le site) ----
     def quote(self, key, t):
         k = key.split(":")
+        if k[0] == "sfut":                            # S-5c : paris de saison (saison de 28 jours)
+            return sfut_quote(self, k, t)
         if k[0] == "fut":
             if len(k) != 3 or k[1] not in ("regular_season", "reach_final", "ai_bowl") or k[2] not in self.doc["teams"]:
                 return None
@@ -376,6 +380,8 @@ class Week:
         """Résultat d'une sélection à l'instant t : (« won » | « lost » | « push » | None si pas encore réglée, instant du règlement)."""
         k = key.split(":")
         res, at = None, 0
+        if k[0] == "sfut":                            # S-5c : réglé d'après la saison (semaines suivantes comprises)
+            return sfut_settle(k, self, t)
         if k[0] == "fut":
             m, a = k[1], k[2]
             if self.final is None or not self.semis:     # semaine sans playoffs : aucun futures n'a pu être pris
@@ -476,6 +482,150 @@ class Week:
 
 def dec(am):
     return round(1 + (am / 100 if am > 0 else 100 / -am), 4)
+
+
+# ------------------------------------------------------------------ S-5c : paris de saison (README section 141)
+# Saison de 28 jours : champion de la saison (« sfut:champion:<équipe> »), vainqueur de sa division (« sfut:division:… »),
+# tête de série n° 1 (« sfut:seed1:… »). Cotes : moteur/futures_saison.py — N fins de saison simulées à partir des
+# résultats de la saison, des probabilités du moteur pour les matchs de la semaine (en direct pour un match en cours) et
+# des forces ajustées sur elles pour les semaines suivantes ; recalculées quand un match se termine ou que la
+# probabilité d'un match en cours bouge d'un centième (même graine tant qu'aucun match ne finit) : les mêmes pour tous.
+# Fermeture : division et n° 1 au premier coup d'envoi de la journée 17 ; champion au premier quart de finale.
+# Règlement : la division et le n° 1 à la fin de la journée 17 (classement cumulé de la saison, têtes de série comme
+# saison28.tetes_de_serie), le champion à la fin de la Grande Finale — même si le pari a été pris trois semaines avant :
+# le portefeuille reporté (wallet_base) compte la mise jusque-là, puis le gain.
+SFUT_CLOTURE = {"division": (17, "11:00"), "seed1": (17, "11:00"), "champion": (21, "21:00")}
+_SFUT_CACHE, _SFUT_RES = {}, {}
+
+
+def sfut_on():
+    return os.environ.get("GC_SEASON_FUTURES", "on").strip().lower() not in ("off", "0", "non", "no")
+
+
+def _sfut_cloture(season, m):
+    j, h = SFUT_CLOTURE[m]
+    return int(_s28.coup_envoi(season["start"], j, h).timestamp() * 1000)
+
+
+def _semaines_saison(numero):
+    return sorted((w for w in load_weeks().values() if (w.season or {}).get("number") == numero), key=lambda w: w.monday)
+
+
+def sfut_resultats(numero, structure, t):
+    """Ce qui est réglé à l'instant t : {"division": {division: équipe}, "seed1": équipe, "seeds": [...], "at_reg": ms}
+    après la journée 17 ; {"champion": équipe, "at_final": ms} après la Grande Finale. {} avant."""
+    out = {}
+    for w in _semaines_saison(numero):
+        j17 = [g for g in w.reg if g.get("journee") == 17]
+        if j17 and structure:
+            at = max(g["end"] for g in j17)
+            if t >= at and w.doc.get("standings_by_slot"):
+                table = max(w.doc["standings_by_slot"], key=lambda x: x["after_slot"])["table"]
+                ordre = [r["team"] for r in sorted(table, key=lambda r: r["rank"])]
+                rang = {a: i for i, a in enumerate(ordre)}
+                seeds = _s28.tetes_de_serie(ordre, structure)
+                out.update(division={d: min(ts, key=lambda a: rang.get(a, 99)) for _, d, ts in _s28.divisions(structure)},
+                           seed1=seeds[0], seeds=seeds, at_reg=at)
+        fin = next((g for g in w.sched if g["phase"] == "ai_bowl"), None)
+        if fin is not None and t >= fin["end"] and fin.get("result"):
+            r = fin["result"]
+            out.update(champion=fin["home"] if r["home"] > r["away"] else fin["away"], at_final=fin["end"])
+    return out
+
+
+def _sfut_structure(w):
+    return (w.doc.get("week") or {}).get("league")
+
+
+def sfut_settle(k, w, t):
+    """(résultat, instant) d'une sélection « sfut:<marché>:<équipe> » prise dans la semaine w."""
+    if len(k) != 3 or not w.season:
+        return "push", 0
+    m, a = k[1], k[2]
+    L = _sfut_structure(w)
+    r = sfut_resultats(w.season["number"], L, t)
+    if m in ("division", "seed1") and "at_reg" in r:
+        if m == "seed1":
+            return ("won" if r["seed1"] == a else "lost"), r["at_reg"]
+        d = next((d for _, d, ts in _s28.divisions(L) if a in ts), None)
+        return ("won" if d and r["division"].get(d) == a else "lost"), r["at_reg"]
+    if m == "champion" and "champion" in r:
+        return ("won" if r["champion"] == a else "lost"), r["at_final"]
+    return None, 0
+
+
+def _p_dec(o):
+    """P(domicile) d'après une moneyline américaine {home, away} (marge retirée)."""
+    try:
+        ih, ia = 1.0 / dec(o["home"]), 1.0 / dec(o["away"])
+        return ih / (ih + ia)
+    except (KeyError, TypeError, ZeroDivisionError):
+        return None
+
+
+def saison_futures(w, t):
+    """{"season", "markets": {marché: {équipe: {"p", "price_dec"}}}, "closes": {marché: ms}, "results"} ou None."""
+    s, L = w.season, _sfut_structure(w)
+    if not s or not L or not sfut_on():
+        return None
+    equipes = [a for _, _, ts in _s28.divisions(L) for a in ts]
+    reg = [g for g in w.sched if g["phase"] == "regular"]
+    f, h = _fs.forces([(g["home"], g["away"], (g.get("odds") or {}).get("p_home")) for g in reg], equipes)
+    ici = {g["id"] for g in w.sched}
+    joues = [(r["home"], r["away"], r["home_score"], r["away_score"]) for r in w.doc.get("season_results") or []
+             if r.get("phase") == "regular" and r.get("id") not in ici]
+    a_jouer = []
+    for g in reg:
+        st = w.status(g, t)
+        if st == "final":
+            joues.append((g["home"], g["away"], g["result"]["home"], g["result"]["away"]))
+        elif st == "live":
+            n = w.revealed_plays(g, t)
+            o = (w.feed(g["id"])["plays"][n - 1].get("odds") or {}).get("ml") if n else None
+            a_jouer.append((g["home"], g["away"], _p_dec(o) if o else (g.get("odds") or {}).get("p_home")))
+        else:
+            a_jouer.append((g["home"], g["away"], (g.get("odds") or {}).get("p_home")))
+    # les cotes ne bougent qu'avec les matchs : matchs terminés, probabilités des matchs en cours (au centième)
+    etat = (len(joues), tuple(round(p, 2) if p is not None else None for _, _, p in a_jouer), t >= w.open)
+    cle = (w.folder, etat)
+    if cle in _SFUT_CACHE:
+        return _SFUT_CACHE[cle]
+    faites = {g.get("journee") for g in reg} | {None}
+    jmax = max((g.get("journee") or 0 for g in reg), default=0)
+    a_jouer += [(m["home"], m["away"], None) for m in _s28.matchs_saison_reguliere(L, s["start"], s["number"])
+                if m["journee"] > jmax and m["journee"] not in faites]
+    res = sfut_resultats(s["number"], L, t)
+    P = _fs.simuler(L, joues, a_jouer, f, h, graine=zlib.crc32(f"{w.folder}|{len(joues)}".encode()),
+                    seeds_connues=res.get("seeds"))
+    out = {"season": s["number"], "version": _fs.VERSION, "at": t,
+           "markets": {m: ({a: {"p": round(p, 4), "price_dec": _fs.cote(p)} for a, p in P[m].items()} if P[m] else None)
+                       for m in _fs.MARCHES},
+           "closes": {m: _sfut_cloture(s, m) for m in _fs.MARCHES},
+           "divisions": {d: ts for _, d, ts in _s28.divisions(L)},
+           "results": {k: v for k, v in res.items() if k in ("division", "seed1", "champion", "at_reg", "at_final")}}
+    for k in [k for k in _SFUT_CACHE if k[0] == w.folder]:
+        del _SFUT_CACHE[k]
+    _SFUT_CACHE[cle] = out
+    return out
+
+
+def sfut_quote(w, k, t):
+    if len(k) != 3 or k[1] not in _fs.MARCHES or k[2] not in w.doc["teams"]:
+        return None
+    if not w.season or not sfut_on():
+        return {"price_dec": None, "line": None, "locked": "na"}
+    q = {"price_dec": None, "line": None, "locked": None}
+    if t < w.open:
+        q["locked"] = "opens"; return q
+    if t >= _sfut_cloture(w.season, k[1]):
+        q["locked"] = "closed"; return q
+    d = saison_futures(w, t)
+    v = (((d or {}).get("markets") or {}).get(k[1]) or {}).get(k[2]) or {}
+    q["price_dec"] = v.get("price_dec")
+    if q["price_dec"] is None:
+        q["locked"] = "na"
+    return q
+
 
 
 _WEEKS, _WEEKS_LOCK = {}, threading.Lock()
@@ -1213,6 +1363,8 @@ def _page_html():
             srv["news_badge"] = False
     if week_review_on():                             # « Week in review », l'émission du week-end (section 92)
         srv["week_review"] = True
+    if sfut_on():                                    # paris de saison (S-5c, section 141), semaines de saison seulement
+        srv["season_futures"] = True
     if empreinte_on():                               # empreinte de jeu (section 89)
         srv["fingerprint"] = [l for _, l in _emp.AXES]
     if not same_game_on():                           # combinés sur un même match (section 86)
@@ -3322,6 +3474,17 @@ def _stake(x):
         return float("nan")
 
 
+@app.get("/api/season_futures")
+def api_season_futures():
+    """S-5c : les cotes des paris de saison à l'instant présent (404 hors saison de 28 jours ou GC_SEASON_FUTURES=off)."""
+    t = now_ms()
+    w = current_week(t)
+    d = saison_futures(w, t) if w else None
+    if not d:
+        raise HTTPException(404, "season_futures_off")
+    return dict(d, now=t, open=w.open)
+
+
 @app.post("/api/bets")
 async def api_bets(req: Request):
     """picks = paris simples ; combos = [{stake, legs: [sélections]}] (2 à 6 sélections, une par match, pas de futures)."""
@@ -3363,7 +3526,7 @@ async def api_bets(req: Request):
             if not isinstance(raw, list) or not (COMBO_MIN <= len(raw) <= COMBO_MAX):
                 rejected.append({"combo": ci, "reason": "legs"}); continue
             keys = [str(x.get("key", "")) for x in raw]
-            if any(k.startswith("fut:") for k in keys):
+            if any(k.startswith(("fut:", "sfut:")) for k in keys):
                 rejected.append({"combo": ci, "reason": "futures"}); continue
             gids = {k.split(":")[0] for k in keys}
             if len(gids) == 1 and same_game_on():

@@ -4053,6 +4053,32 @@ de carrière (`developpement.SEMAINES_PAR_AN = 4`).
 - **Tests** : `test_retraites.TestQuota` (complète avec les plus usés, un par franchise ; personne d'assez vieux ; trop
   de partants attendent ; sans quota rien ne change) ; `test_saison28_serveur` (draft du dimanche, article Front office).
 
+### 141. Saison de 28 jours, S-5c : les paris de saison (01/12/2026)
+
+`programme/Saison_28_jours_plan.md`, § 7 ter (Guillaume, 01/12 : « attaque les paris de saison dès maintenant »).
+
+- **Marchés** : champion de la saison (`sfut:champion:<équipe>`), vainqueur de sa division (`sfut:division:…`), tête de
+  série n° 1 (`sfut:seed1:…`). Simples seulement (refusés en combiné, comme les futures). `GC_SEASON_FUTURES=off` : coupés.
+- **Cotes** (`moteur/futures_saison.py`) : 3 000 fins de saison simulées — résultats de la saison (`season_results` des
+  semaines d'avant, matchs finis de la semaine), probabilités du moteur pour les matchs de la semaine (celle du dernier
+  jeu révélé pour un match en cours), forces de Bradley-Terry ajustées sur elles pour les semaines suivantes
+  (`saison28.matchs_saison_reguliere`) ; classement, têtes de série et playoffs à 8 comme `saison28`. Cote = 1 / (p × 1,08),
+  entre 1,01 et 250, rien sous 0,4 %. Recalculées quand un match se termine ou que la probabilité d'un match en cours bouge
+  d'un centième (même graine tant qu'aucun match ne finit) : les mêmes pour tous, ≈ 0,15 s le calcul.
+- **Fermeture** : division et n° 1 au premier coup d'envoi de la journée 17 ; champion au premier quart de finale
+  (`SFUT_CLOTURE`). **Règlement** (`sfut_resultats`) : à la fin de la journée 17 (classement cumulé de la saison, têtes de
+  série) et de la Grande Finale (son vainqueur) — quelle que soit la semaine du pari : le portefeuille reporté compte la
+  mise jusque-là, puis le gain. Cash-out possible dans la semaine du pari.
+- **Serveur** : `Week.quote` / `Week.settle_leg` (« sfut »), `GET /api/season_futures` (cotes, fermetures, divisions,
+  résultats ; 404 hors saison), `#gf-server.season_futures`.
+- **Site** : carte « Season futures » dans Standings (par division : champion, division, n° 1 ; cote et probabilité),
+  cotes relues toutes les 15 s ; bulletin, « Open bets » (« Settles after matchday 17 / the Grand Final »), règlement
+  côté page d'après `results`.
+- **Limite** : « My bets » ne montre que les paris de la semaine ; un pari de saison d'une semaine passée reste compté
+  dans le solde (base reportée) jusqu'à son règlement.
+- **Tests** : `moteur/tests/test_futures_saison.py` (forces, simulation, cotes ; serveur : cotes, fermeture, règlement
+  de la division, du n° 1 et du champion sur une semaine d'essai).
+
 ### Annexe — `.github/workflows/semaine.yml`
 
 ```yaml
