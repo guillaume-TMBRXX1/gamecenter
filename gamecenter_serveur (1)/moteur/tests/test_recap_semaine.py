@@ -20,7 +20,8 @@ from moteur.tests import test_serveur as ts
 
 ICI = os.path.dirname(os.path.abspath(__file__))
 RACINE = os.path.normpath(os.path.join(ICI, "..", ".."))
-SEMAINE = sorted(glob.glob(os.path.join(RACINE, "data", "weeks", "week_*")))[-1]
+from moteur.tests import semaines as _semaines
+SEMAINE = _semaines.filtrer(sorted(glob.glob(os.path.join(RACINE, "data", "weeks", "week_*"))))[-1]   # avec Grand Final (moteur/tests/semaines.py)
 sys.path.insert(0, os.path.join(RACINE, "outils", "video"))
 import choisir as C  # noqa: E402
 

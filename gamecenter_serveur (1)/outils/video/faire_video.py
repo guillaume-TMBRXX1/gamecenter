@@ -577,8 +577,13 @@ def main():
         dossier = a.semaine or semaine_du(jour)
         res = (C.joueur_de_la_semaine(dossier, NOW) if a.type == "joueur"
                else C.champion(dossier, NOW, toutes))
+        if (not res or not res["actions"]) and a.type == "champion":
+            # pas une erreur : saison de 28 jours, la Grande Finale n'est que dans la semaine 4 (jour 24) ; un cron en
+            # retard peut aussi tomber avant la fin de la finale. Le workflow continue.
+            print("pas de Grand Final terminée cette semaine : pas de vidéo")
+            return
         if not res or not res["actions"]:
-            raise SystemExit("pas encore de match terminé" if a.type == "joueur" else "la Grand Final n'est pas terminée")
+            raise SystemExit("pas encore de match terminé")
     elif a.type == "tracking":                       # NGS-6 : la récompense « Tracking » de la semaine
         dossier = a.semaine or semaine_du(jour)
         res = C.tracking_de_la_semaine(dossier, NOW)
