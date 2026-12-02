@@ -24,7 +24,7 @@ Audio System (V0.1, 03/10/2026) : /static/audio/gc-audio.js (modules de static/a
 import bisect, gzip, hashlib, hmac, html, json, os, re, secrets, sqlite3, threading, time, uuid, math, zlib
 from contextlib import asynccontextmanager
 from collections import OrderedDict, defaultdict
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response, FileResponse, RedirectResponse
@@ -1376,6 +1376,24 @@ def _bandeau_bouton(w, t):
     return "Watch a full game" if "final" in st else "See the next game" if "upcoming" in st else None
 
 
+def _s28_intro(w, t=None):
+    """S-6 : l'annonce du nouveau format sur Live, de la publication de la semaine 1 de la saison 1 jusqu'à la fin de la
+    Grand Final de cette saison (semaine 4, jour 24) : {"number", "start", "live" (la saison a commencé), "week"} ou None. Avant le
+    vendredi, la semaine affichée est encore une semaine du lundi au dimanche ; la semaine 1 est déjà sur le serveur
+    (calculée le mercredi)."""
+    s = w.season
+    if s:
+        if s.get("number") != 1:
+            return None
+        fin = getattr(w, "final", None)
+        if fin is not None and w.status(fin, now_ms() if t is None else t) == "final":
+            return None                                  # la Grand Final est terminée : plus de bandeau
+        return {"number": 1, "start": s.get("start"), "live": True, "week": s.get("week")}
+    nx = [x for x in load_weeks().values() if x.monday > w.monday and x.season and x.season.get("number") == 1
+          and x.season.get("week") == 1]
+    return {"number": 1, "start": nx[0].season.get("start"), "live": False} if nx else None
+
+
 def _page_html():
     w = _need_week(); t = now_ms()
     bundle = _page_bundle(w, t)
@@ -1422,6 +1440,10 @@ def _page_html():
         srv["mesure"] = True
     if not decisions_on():                           # la décision du coach IA sur le terrain (section 128) : GC_DECISIONS=off, rien
         srv["coach_off"] = True
+    intro = _s28_intro(w, t)
+    if intro:                                        # S-6 : le bandeau « One season, 28 days » (site, Live)
+        srv["s28_intro"] = intro
+        s_intro = _s28_intro_html(intro)
     # BD-2 bis : « __JOIN__ » = 1 dans le script de tête (le bouton « Sign up » n'existe qu'avec le serveur)
     s = _page_source().replace('id="weekChip" data-view-go="schedule">This week',
                                'id="weekChip" data-view-go="schedule">' + html.escape(_semaine_libelle(w, t)).rstrip(), 1)
@@ -1443,6 +1465,9 @@ def _page_html():
         s = s.replace("</title>", "</title>\n" + _cf_beacon(CF_ANALYTICS), 1)
     if not accueil_terrain_on():
         s = _SPECT_TETE.sub("", s, count=1)
+    if intro:                                        # S-6 : écrit dès le HTML (pas de décalage au démarrage)
+        s = s.replace(_INTRO_CACHE[0], s_intro[0], 1).replace(_INTRO_CACHE[1], s_intro[1], 1)
+        s = s.replace("</title>", "</title>\n" + _INTRO_TETE, 1)
     if accueil_on():
         s = s.replace(_ACCUEIL_CACHE, _ACCUEIL_CACHE[:-len(" hidden>")] + ">", 1).replace("</title>", "</title>\n" + _ACCUEIL_TETE, 1)
     if ADS_CLIENT:                                   # publicités (bloc 2 bis) : rien sans GC_ADSENSE_CLIENT
@@ -1484,6 +1509,42 @@ def decisions_on():
 
 def accueil_terrain_on():
     return os.environ.get("GC_ACCUEIL_TERRAIN", "on").strip().lower() not in ("off", "0", "non", "no")
+
+
+# S-6 : l'annonce du nouveau format. Fermée (gc-s28-intro-v1, dans ce navigateur), le script de tête la cache dès la 1re image.
+_INTRO_CACHE = ('<section class="card s28-intro" id="s28Intro" aria-labelledby="s28IntroTitle" hidden>', '<p class="wc-txt" id="s28IntroTxt"></p>\n      <div id="s28IntroCal"></div>')
+_INTRO_TETE = ("<script>(function(){try{if(localStorage.getItem('gc-s28-intro-v1'))"
+               "document.documentElement.classList.add('gc-s28-seen');}catch(e){}})();</script>")
+_INTRO_SEG = (("Matchdays 1–17", 1, 17, ""), ("Rest", 18, 20, "rest"), ("Playoffs", 21, 24, "po"), ("Off-season", 25, 28, "off"))
+
+
+def _s28_jour(debut, k, long=False):
+    d = date.fromisoformat(debut) + timedelta(days=k - 1)
+    return (f"{d.strftime('%A')} {d.day} {d.strftime('%B')}" if long else f"{d.day} {d.strftime('%b')}")
+
+
+def _s28_cal_html(debut):
+    """La frise des 28 jours (même dessin que s28CalHTML sur le site)."""
+    out = []
+    for lab, a, b, cl in _INTRO_SEG:
+        out.append(f'<div class="cs {cl}" style="flex:{b - a + 1} 1 0"><div class="bar">{"<i></i>" * (b - a + 1)}</div>'
+                   f'<span class="lb">{lab}<small>{_s28_jour(debut, a)}–{_s28_jour(debut, b)}</small></span></div>')
+    return '<div class="s28-cal" aria-hidden="true">' + "".join(out) + "</div>"
+
+
+def _s28_intro_html(intro):
+    """Le texte du bandeau, écrit par le serveur : avant le vendredi (la semaine 10 finit le jeudi soir) ou pendant la
+    semaine 1."""
+    d = intro["start"]
+    fmt = (f"17 matchdays of 12 games (the featured ones at 21:00 and 02:00 Brussels), three rest days, then playoffs "
+           f"for eight and the Grand Final on {_s28_jour(d, 24, True)}.")
+    if intro["live"]:
+        txt = f"Season 1 is under way. A Snapline season now lasts 28 days instead of one week: {fmt}"
+    else:
+        txt = (f"From {_s28_jour(d, 1, True)}, a Snapline season lasts 28 days instead of one week: {fmt} This week ends "
+               "on Thursday night: its Friday games, semi-finals and Grand Final are not played.")
+    return (_INTRO_CACHE[0][:-len(" hidden>")] + ">", f'<p class="wc-txt" id="s28IntroTxt">{html.escape(txt)}</p>\n'
+            f'      <div id="s28IntroCal">{_s28_cal_html(d)}</div>')
 
 
 _ACCUEIL_CACHE = '<section class="card welcome" id="welcome" aria-labelledby="welcomeTitle" hidden>'
@@ -5161,8 +5222,10 @@ def _news_semaine(w, t):
                              serie, bl, memo)
         if w.season and t >= w.open:                 # S-5a : le bilan du front office, à l'ouverture de la semaine
             fo = _news.front_office(w.doc, _semaine_avant(w), max(w.open, w.monday), w.doc["week"]["index"])
-            if fo:
-                arts = sorted(arts + [fo], key=lambda a: (a["day"], a["impact"], a["at"]), reverse=True)
+            ns = _news.nouvelle_saison(w.doc, max(w.open, w.monday), w.doc["week"]["index"])   # S-6 : semaine 1
+            for x in (fo, ns):
+                if x:
+                    arts = sorted(arts + [x], key=lambda a: (a["day"], a["impact"], a["at"]), reverse=True)
         if w.season and w.final is not None and w.status(w.final, t) == "final":   # S-5b : le bilan de la saison
             docs = [x.doc for x in _semaines_saison(w.season.get("number")) if x.monday <= w.monday]
             bs = _news.bilan_saison(docs, w.doc["teams"], w.final["end"], w.doc["week"]["index"])

@@ -4,7 +4,8 @@
 // un match en vedette), horloge au milieu de la journée 2. Vérifie : le calendrier rangé par journée (« Matchday 1… »),
 // l'étiquette « ★ Featured » ; le bandeau de Live avec la prochaine vedette ; Standings : « Playoff picture » (8 têtes
 // de série, tableau à 8 : 4 quarts, 2 demi-finales, la finale) et « Season futures » (cotes du serveur, un prix va au
-// bulletin) ; téléphone 390 px sans défilement horizontal ; aucune erreur JS.
+// bulletin) ; S-6 : le bandeau du nouveau format (frise, article « New season », fermeture) ; téléphone 390 px sans
+// défilement horizontal ; aucune erreur JS.
 // Lancé par outils/site/tests_navigateur.sh (groupe site-2).
 let chromium; try{ ({chromium}=require('playwright')); }catch(e){ ({chromium}=require('/opt/node-tools/node_modules/playwright')); }
 const fs=require('fs'), path=require('path'), os=require('os'), {spawn}=require('child_process');
@@ -55,6 +56,21 @@ const ouvrir=async(b,port,opts)=>{ const ctx=await b.newContext(Object.assign({v
     await p.waitForSelector('#s28Strip:not([hidden])',{timeout:20000}).catch(()=>{});
     const strip=await p.$eval('#s28Strip',e=>e.hidden?'':e.textContent.replace(/\s+/g,' ')).catch(()=>'');
     check(/★ Featured/.test(strip)&&strip.includes(W.teams[VED.home].name),`Live : la prochaine vedette dans le bandeau (« ${strip.slice(0,70)} »)`);
+
+    // S-6 : le bandeau du nouveau format (semaine 1 de la saison 1), l'article « New season », la fermeture qui tient
+    const intro=await p.$eval('#s28Intro',e=>getComputedStyle(e).display!=='none'?e.textContent.replace(/\s+/g,' '):'').catch(()=>'');
+    check(/One season, 28 days/i.test(intro)&&/Season 1 is under way/.test(intro)&&/Grand Final on Sunday/.test(intro),`Live : le bandeau du nouveau format (« ${intro.slice(0,60)} »)`);
+    check(await p.$$eval('#s28Intro .s28-cal .bar i',x=>x.length)===28,'la frise des 28 jours');
+    const rd=await p.$('#s28IntroRead');
+    if(rd){ await rd.click(); await p.waitForSelector('#viewNews .nw-v-cal',{timeout:20000}).catch(()=>{});
+      const art=await p.$eval('#viewNews',e=>e.textContent.replace(/\s+/g,' ')).catch(()=>'');
+      check(/Season 1 starts/.test(art)&&await p.$$eval('#viewNews .nw-v-cal .bar i',x=>x.length)===28,'« Read how it works » ouvre l\'article « New season » (frise)');
+      await p.evaluate(()=>window.__gc.season.setView('live')); }
+    else check(false,'« Read how it works » ouvre l\'article « New season » (frise)');
+    await p.click('#s28IntroClose'); await p.waitForTimeout(200);
+    check(await p.$eval('#s28Intro',e=>getComputedStyle(e).display)==='none','bandeau fermé');
+    await p.reload(); await p.waitForFunction(()=>window.__gc&&window.__gc.season,null,{timeout:30000});
+    check(await p.$eval('#s28Intro',e=>getComputedStyle(e).display)==='none','… et il ne revient pas (gc-s28-intro-v1)');
 
     await p.evaluate(()=>window.__gc.season.setView('schedule')); await p.waitForSelector('#viewSchedule .sch');
     const heads=await p.$$eval('#viewSchedule .sch-h',hs=>hs.map(h=>h.textContent.replace(/\s+/g,' ').trim()));

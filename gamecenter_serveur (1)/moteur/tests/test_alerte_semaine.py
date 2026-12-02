@@ -1,4 +1,4 @@
-"""Alerte et relance du calcul du samedi (outils/ci/alerte_semaine.py, README section 37).
+"""Alerte et relance du calcul de la semaine (outils/ci/alerte_semaine.py, README section 37).
 
 Classement de l'étape fautive (étapes réelles de l'exécution n° 7 du 10/10, push refusé), relance unique, puis les
 commandes analyser / signaler / relancer / cloturer contre une fausse API GitHub locale (aucun accès réseau).

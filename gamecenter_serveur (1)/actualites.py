@@ -537,3 +537,51 @@ def bilan_saison(semaines, teams, at, week):
                     visual={"type": "final", "label": f"Season {s.get('number')} champions", "champion": champ},
                     score={"home": fin["home"], "away": fin["away"], "hs": r["home"], "as": r["away"],
                            "ot": bool(r.get("overtime"))})
+
+
+# ------------------------------------------------------------------ S-6 : l'annonce de la nouvelle saison
+def _date_jour(debut, k):
+    """« Friday 4 December » : le jour k (1 = debut, AAAA-MM-JJ) de la saison."""
+    from datetime import date, timedelta
+    d = date.fromisoformat(debut) + timedelta(days=k - 1)
+    return f"{d.strftime('%A')} {d.day} {d.strftime('%B')}"
+
+
+def nouvelle_saison(doc, at, week):
+    """L'article « New season » à l'ouverture de la semaine 1 d'une saison de 28 jours (S-6), ou None. Pour la saison 1, il
+    explique le nouveau format (une saison en 28 jours au lieu d'une semaine). Rien d'un match : le calendrier, les dates
+    des playoffs et l'affiche de la première vedette, connus dès la publication de la semaine."""
+    s = doc.get("season") or {}
+    if s.get("week") != 1 or not s.get("start"):
+        return None
+    teams, n, debut = doc.get("teams") or {}, s.get("number") or 1, s["start"]
+    reg = [g for g in doc.get("schedule") or [] if g.get("phase") == "regular"]
+    ved = sorted((g for g in reg if g.get("featured") and g.get("journee") == 1), key=lambda g: g.get("kickoff") or "")
+    corps = []
+    if n == 1:
+        corps.append(f"From {_date_jour(debut, 1)}, a Snapline season lasts 28 days instead of one week. Same 24 AI "
+                     "coaches, same live games snap by snap — but every game now has a full month of season behind it.")
+    corps.append("Regular season: 17 matchdays, one a day. Twelve games a day, one every hour from 11:00 to 20:00 "
+                 "(Brussels), then the two featured games of the day at 21:00 and 02:00. Each team plays its five division "
+                 "rivals home and away, three more teams of its conference and four of the other conference.")
+    corps.append(f"Three rest days follow ({_date_jour(debut, 18)} to {_date_jour(debut, 20)}), then the playoffs for "
+                 "eight: the four division winners (seeds 1 to 4) and the four best records left (seeds 5 to 8). "
+                 f"Quarter-finals on {_date_jour(debut, 21)} and {_date_jour(debut, 22)}, semi-finals on "
+                 f"{_date_jour(debut, 23)}, the Grand Final on {_date_jour(debut, 24)} at 21:00.")
+    corps.append("A new week opens every Friday. Starters retire as they age, the fans of each franchise draft their "
+                 "replacements (Sunday 12:00 to Tuesday 23:30) and vote on the game plan. The off-season "
+                 f"({_date_jour(debut, 25)} to {_date_jour(debut, 28)}) brings a bigger wave of retirements and the draft "
+                 "for the season to come.")
+    corps.append("Picks work as before, with play money only. New: season futures — the champion, each division "
+                 "winner and the top seed — priced live from the standings, in the Standings tab.")
+    if ved:
+        corps.append("Matchday 1 featured games: " + "; ".join(
+            f"{_nom(teams, g['away'])} at {_nom(teams, g['home'])} ({(g.get('kickoff') or '')[11:16]})" for g in ved) + ".")
+    titre = ("Snapline goes monthly: Season 1 starts " + _date_jour(debut, 1) if n == 1
+             else f"Season {n} starts {_date_jour(debut, 1)}")
+    dek = (f"17 matchdays, playoffs for eight and a Grand Final on {_date_jour(debut, 24)} · how the new 28-day season works."
+           if n == 1 else f"17 matchdays, playoffs for eight, Grand Final on {_date_jour(debut, 24)}.")
+    tms = sorted({t for g in ved for t in (g["home"], g["away"])})
+    return _article(f"newseason-{n}", "newseason", at, week, kicker="New format" if n == 1 else "Season preview",
+                    title=titre, dek=dek, body=corps, teams=tms, impact=8,
+                    visual={"type": "calendar", "start": debut, "number": n})

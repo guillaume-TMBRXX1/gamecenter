@@ -4131,6 +4131,31 @@ série du classement cumulé.
   Playoff picture (8 têtes de série, tableau à 8), Season futures (un prix va au bulletin), téléphone 390 px.
 - **Tests** : `test_badges.Saison` ; captures de l'émission (pause de la semaine 3, hors-saison) sur les semaines d'essai.
 
+### 144. Saison de 28 jours, S-6 : la bascule — annonce, article « New season », calculs du week-end retirés (02/12/2026)
+
+`programme/Saison_28_jours_plan.md`, § 5 (S-6).
+
+- **Calcul** (`.github/workflows/semaine.yml`) : plus que le mercredi 01:05 UTC (calcul) et le jeudi (secours) ; les
+  créneaux du samedi et du dimanche, inutiles depuis la semaine du vendredi, sont retirés. L'issue d'alerte s'appelle
+  « Semaine suivante : échec du calcul de la semaine » (`outils/ci/alerte_semaine.py`).
+- **Bandeau « One season, 28 days »** (Live, au-dessus de « Live now ») : de la publication de la semaine 1 de la saison
+  1 (le mercredi) jusqu'à la fin de la Grand Final de la saison 1, le 27/12 (`serveur._s28_intro`, `srv.s28_intro`). Texte et frise des 28 jours
+  (journées 1-17, repos, playoffs, hors-saison, avec les dates) écrits par le serveur dans le HTML : aucun décalage au
+  démarrage. Avant le vendredi, il dit aussi que la semaine 10 s'arrête le jeudi soir (ni matchs du vendredi, ni
+  demi-finales, ni finale). Pendant la semaine 1 : « Read how it works » ouvre l'article de News. Fermé : il ne revient
+  plus (`gc-s28-intro-v1`, script de tête → `html.gc-s28-seen`) ; à la première visite, le bandeau d'accueil le remplace.
+- **Article « New season »** (`actualites.nouvelle_saison`, News, à l'ouverture de la semaine 1 de chaque saison ;
+  `kind` « newseason », filtre Front office) : saison 1 « Snapline goes monthly: Season 1 starts Friday 4 December » —
+  le format (17 journées, 12 matchs par jour, vedettes de 21:00 et 02:00, 10 / 3 / 4 adversaires), les dates (repos,
+  quarts, demi-finales, Grande Finale), la vie des effectifs (retraites, draft du dimanche, vote), les paris de saison,
+  les vedettes de la journée 1 ; saisons suivantes : « Season N starts … » (« Season preview »). Visuel `calendar` : la
+  frise des 28 jours (`s28CalHTML`).
+- **Textes** : description du site (meta, Open Graph, JSON-LD), bandeau d'accueil, « What is Snapline? », page
+  `/teams`, image de partage (`static/og.png`, `outils/site/faire_og.js`), vidéo de présentation : « a full season every
+  28 days ».
+- **Tests** : `test_saison28_serveur.NouvelleSaison`, `.Bandeau` ; `outils/site/test_saison28.js` (bandeau, frise,
+  article, fermeture qui tient).
+
 ### Annexe — `.github/workflows/semaine.yml`
 
 ```yaml
@@ -4321,7 +4346,7 @@ section 83) · `GC_SCHEDULE_PLUS=off` (Schedule sans filtre par franchise ni par
 ## Test
 
 `python3 -m unittest discover -s moteur/tests -t .` (≈ 1 min) — modules ENGINE INTELLIGENCE, pauses, alerte du calcul
-du samedi et **serveur** (`moteur/tests/test_serveur.py`, fastapi requis : sinon sautés). Le serveur tourne sur une copie
+de la semaine et **serveur** (`moteur/tests/test_serveur.py`, fastapi requis : sinon sautés). Le serveur tourne sur une copie
 des données, horloge déplacée à des moments choisis de la semaine la plus récente : aucune fuite (actions à l'heure,
 pauses comprises ; ni score ni action future dans `/api/delta`, `/api/feed`, la page), résultat = score du moteur,
 playoffs et champion révélés au bon moment, paris (simple, combiné, refus, règlement, cash-out, historique, semaine

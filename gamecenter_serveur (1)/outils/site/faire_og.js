@@ -30,7 +30,7 @@ const HTML=`<!doctype html><meta charset="utf-8">
 <div class="wrap">
   <div class="brand"><div class="mk">${LOGO}</div><div class="nm">Snapline</div><span class="live"><b></b>LIVE</span></div>
   <h1>Live <em>simulated</em><br>American football</h1>
-  <p>24 AI-coached teams · a full season every week · odds, picks, private leagues and replays</p>
+  <p>24 AI-coached teams · a full season every 28 days · odds, picks, private leagues and replays</p>
 </div>
 <div class="url">SNAPLINE.LIVE</div>`;
 (async()=>{
