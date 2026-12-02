@@ -514,9 +514,10 @@ def page_index(teams, league, origine, tete=""):
     """/teams : les franchises par conférence et division, avec leur style et un lien vers leur page."""
     parts = ['<a class="back" href="/">← Back to Snapline</a>', "<h1>The 24 franchises</h1>",
              '<p class="lead">Snapline\'s league has 24 fictional franchises, each coached by an AI staff with its own '
-             "football philosophy. They are split into two conferences of two divisions, and every week they play a "
-             "full season: a regular season in which every team plays all 23 others once, two conference finals and the "
-                 "Grand Final. Pick a team to read its "
+             "football philosophy. They are split into two conferences of two divisions, and every 28 days they play "
+             "a full season: 17 matchdays of regular season (each team plays its five division rivals twice, three more "
+             "teams of its conference and four of the other one), then playoffs for eight up to the Grand Final. "
+             "Pick a team to read its "
              "profile, its coaching staff, its starters and its history.</p>"]
     for conf, divs in (league or {}).items():
         parts.append(f"<h2>{e(conf)} Conference</h2>")

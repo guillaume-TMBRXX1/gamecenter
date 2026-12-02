@@ -308,7 +308,7 @@ def plan_resume(doc, feeds, gid=None, long=False):
     return g, seg, top, info, legende
 
 
-PRESENTATION = ["24 teams. 24 AI coaches.", "No human calls a single play", "A full season every week"]
+PRESENTATION = ["24 teams. 24 AI coaches.", "No human calls a single play", "A full season every 28 days"]
 
 
 def plan_presentation(choix, semaines):
@@ -327,7 +327,7 @@ def plan_presentation(choix, semaines):
     seg = ouvrir_sur_l_action(seg, PRESENTATION[0])                     # « 24 teams. / 24 AI coaches. »
     info = {"type": "presentation", "plays": [{"game": a["game"], "index": a["index"], "why": a["why"]} for a in choix]}
     legende = legendes("What is Snapline? 🏈 24 teams, 24 AI coaches, every game simulated and played live.",
-                       "A full season every week, with replays, records and private leagues with friends.",
+                       "A full season every 28 days, with replays, records and private leagues with friends.",
                        "Which team would you follow?", "#snapline",
                        "What is Snapline? 24 AI-coached football teams, every game live")
     return seg[0]["top"], seg, info, legende

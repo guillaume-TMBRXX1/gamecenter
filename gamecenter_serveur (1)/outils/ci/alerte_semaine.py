@@ -1,4 +1,4 @@
-"""Alerte et relance du calcul du samedi (workflow « Semaine suivante », job « suivi »).
+"""Alerte et relance du calcul du mercredi (secours le jeudi ; samedi avant le 04/12/2026) (workflow « Semaine suivante », job « suivi »).
 
 Lancé par GitHub Actions après le job « produire », avec le jeton de l'exécution (GITHUB_TOKEN) ; Python seul.
 
@@ -21,7 +21,7 @@ import urllib.error
 import urllib.request
 
 ETIQUETTE = "calcul-semaine"
-TITRE = "Semaine suivante : échec du calcul du samedi"
+TITRE = "Semaine suivante : échec du calcul de la semaine"
 WORKFLOW = "semaine.yml"
 JOB = "produire"
 LIGNES_LOG = 60
@@ -123,7 +123,7 @@ def corps_issue(info, run_url, numero, evenement, relance_txt, log, test=""):
         "```",
         "</details>",
         "",
-        "Cette issue se ferme toute seule au prochain calcul réussi (relance, secours du dimanche ou lancement à la main).",
+        "Cette issue se ferme toute seule au prochain calcul réussi (relance, secours du jeudi ou lancement à la main).",
     ]
     return "\n".join(lignes)
 

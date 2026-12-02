@@ -7,6 +7,8 @@
                coupe celle du lundi d'avant (passage aux saisons de 28 jours, 04/12/2026)
   Draft (S-5a) la draft d'une semaine de saison ouvre le dimanche 12:00 (verrou du mardi 23:30)
   News (S-5a) l'article « Front office » : retraites, recrues, choix des supporters
+  S-6         l'article « New season » (semaine 1 seulement) ; le bandeau du nouveau format (avant le vendredi, pendant
+               la semaine 1 de la saison 1, puis plus rien) écrit dans le HTML
   Playoffs (S-5b) quarts révélés après la journée 17, demi-finales et finale après leurs matchs ; rien d'à venir dans
                « season » ; vote des playoffs ouvert après la journée 17 ; draft du hors-saison cachée jusqu'à la finale ;
                la saison suivante ouvre le vendredi
@@ -314,6 +316,67 @@ class FrontOffice(unittest.TestCase):
         self.assertEqual(a["teams"], ["CTD", "MNL", "VEC"])
         self.assertEqual(a["visual"]["rows"][0]["by"], "fans")
         self.assertIsNone(A.front_office({"teams": teams, "week": {}}, None, 1_000, 2))
+
+
+class NouvelleSaison(unittest.TestCase):
+    """S-6 : l'article « New season » (News) à l'ouverture de la semaine 1."""
+    def test_article(self):
+        import actualites as A
+        teams = {"CTX": {"name": "Cortex Foxes"}, "PLS": {"name": "Pulse Jackals"}}
+        sch = [{"phase": "regular", "journee": 1, "featured": True, "home": "CTX", "away": "PLS",
+                "kickoff": "2026-12-04T21:00:00+01:00"},
+               {"phase": "regular", "journee": 2, "featured": True, "home": "PLS", "away": "CTX",
+                "kickoff": "2026-12-05T21:00:00+01:00"}]
+        doc = {"teams": teams, "schedule": sch, "season": {"number": 1, "week": 1, "start": "2026-12-04"}}
+        a = A.nouvelle_saison(doc, 1_000, 11)
+        self.assertEqual((a["id"], a["kind"], a["kicker"]), ("newseason-1", "newseason", "New format"))
+        self.assertEqual(a["title"], "Snapline goes monthly: Season 1 starts Friday 4 December")
+        texte = " ".join(a["body"])
+        for x in ("28 days instead of one week", "Monday 21 December to Wednesday 23 December",
+                  "the Grand Final on Sunday 27 December at 21:00", "Pulse Jackals at Cortex Foxes (21:00)"):
+            self.assertIn(x, texte)
+        self.assertNotIn("(21:00); ", texte)                     # la vedette de la journée 2 n'y est pas
+        self.assertEqual(a["visual"], {"type": "calendar", "start": "2026-12-04", "number": 1})
+        doc["season"] = {"number": 2, "week": 1, "start": "2027-01-01"}
+        b = A.nouvelle_saison(doc, 1_000, 15)
+        self.assertEqual((b["title"], b["kicker"]), ("Season 2 starts Friday 1 January", "Season preview"))
+        self.assertNotIn("instead of one week", " ".join(b["body"]))
+        doc["season"]["week"] = 2
+        self.assertIsNone(A.nouvelle_saison(doc, 1_000, 16))
+        self.assertIsNone(A.nouvelle_saison({"teams": teams}, 1_000, 10))
+
+
+@unittest.skipUnless(serveur is not None, "serveur.py non importable")
+class Bandeau(unittest.TestCase):
+    """S-6 : le bandeau « One season, 28 days » sur Live."""
+    class _W:
+        def __init__(self, monday, season):
+            self.monday, self.season = monday, season
+
+    def test_quand(self):
+        from unittest import mock
+        avant = self._W(1, None)
+        s1 = self._W(2, {"number": 1, "week": 1, "start": "2026-12-04"})
+        with mock.patch.object(serveur, "load_weeks", return_value={"a": avant, "b": s1}):
+            self.assertEqual(serveur._s28_intro(avant), {"number": 1, "start": "2026-12-04", "live": False})
+            self.assertEqual(serveur._s28_intro(s1), {"number": 1, "start": "2026-12-04", "live": True})
+            self.assertIsNone(serveur._s28_intro(self._W(3, {"number": 1, "week": 2, "start": "2026-12-04"})))
+        with mock.patch.object(serveur, "load_weeks", return_value={"a": avant}):
+            self.assertIsNone(serveur._s28_intro(avant))           # pas de semaine 1 sur le serveur : rien
+
+    def test_html(self):
+        a, b = serveur._s28_intro_html({"number": 1, "start": "2026-12-04", "live": False})
+        self.assertNotIn("hidden", a)
+        self.assertIn("From Friday 4 December", b)
+        self.assertIn("Grand Final on Sunday 27 December", b)
+        self.assertIn("its Friday games, semi-finals and Grand Final are not played", b)
+        self.assertEqual(b.count("<i></i>"), 28)
+        self.assertIn("24 Dec–27 Dec", b)
+        src = serveur._page_source()
+        self.assertIn(serveur._INTRO_CACHE[0], src)
+        self.assertIn(serveur._INTRO_CACHE[1], src)
+        _, c = serveur._s28_intro_html({"number": 1, "start": "2026-12-04", "live": True})
+        self.assertIn("Season 1 is under way", c)
 
 
 class Generateur(unittest.TestCase):

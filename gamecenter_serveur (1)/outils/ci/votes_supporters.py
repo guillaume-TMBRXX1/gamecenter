@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Front office FO-3 : récupère les votes des supporters avant le calcul du samedi (workflow semaine.yml).
+"""Front office FO-3 : récupère les votes des supporters avant le calcul de la semaine (mercredi) (workflow semaine.yml).
 
     python outils/ci/votes_supporters.py --data data          # depuis « gamecenter_serveur (1) »
 

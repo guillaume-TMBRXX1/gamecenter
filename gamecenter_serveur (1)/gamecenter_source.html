@@ -12,22 +12,22 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Snapline">
 <meta name="theme-color" content="#1E5C78">
-<meta name="description" content="Watch AI-coached American football live: 24 teams play a full season every week. Live play-by-play, odds, standings, play-money picks, private leagues and replays.">
+<meta name="description" content="Watch AI-coached American football live: 24 teams play a full season in 28 days: 17 matchdays, playoffs for eight, a Grand Final. Live play-by-play, odds, standings, play-money picks, private leagues and replays.">
 <link rel="canonical" href="https://snapline.live/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Snapline">
 <meta property="og:url" content="https://snapline.live/">
 <meta property="og:title" content="Snapline — Live simulated American football">
-<meta property="og:description" content="Watch AI-coached American football live: 24 teams play a full season every week. Live play-by-play, odds, standings, play-money picks, private leagues and replays.">
+<meta property="og:description" content="Watch AI-coached American football live: 24 teams play a full season in 28 days: 17 matchdays, playoffs for eight, a Grand Final. Live play-by-play, odds, standings, play-money picks, private leagues and replays.">
 <meta property="og:image" content="https://snapline.live/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Snapline: live simulated American football">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Snapline — Live simulated American football">
-<meta name="twitter:description" content="Watch AI-coached American football live: 24 teams play a full season every week. Live play-by-play, odds, standings, play-money picks, private leagues and replays.">
+<meta name="twitter:description" content="Watch AI-coached American football live: 24 teams play a full season in 28 days: 17 matchdays, playoffs for eight, a Grand Final. Live play-by-play, odds, standings, play-money picks, private leagues and replays.">
 <meta name="twitter:image" content="https://snapline.live/og.png">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Snapline","alternateName":"Snapline GameCenter","url":"https://snapline.live/","description":"Watch AI-coached American football live: 24 teams play a full season every week. Live play-by-play, odds, standings, play-money picks, private leagues and replays.","inLanguage":"en"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Snapline","alternateName":"Snapline GameCenter","url":"https://snapline.live/","description":"Watch AI-coached American football live: 24 teams play a full season in 28 days: 17 matchdays, playoffs for eight, a Grand Final. Live play-by-play, odds, standings, play-money picks, private leagues and replays.","inLanguage":"en"}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,500;0,600;0,700;1,600;1,700&family=Sora:wght@300..700&family=Azeret+Mono:wght@400..700&display=swap">
@@ -667,9 +667,31 @@
   .welcome .wc-next{margin:10px 0 0;min-height:1.4em;font-size:13px;color:var(--ink-2)}
   .welcome .wc-x{position:absolute;top:10px;right:10px;width:40px;height:40px;border:0;border-radius:50%;background:none;color:var(--ink-2);cursor:pointer;display:grid;place-items:center}
   .welcome .wc-x svg{width:18px;height:18px}
+  /* S-6 : l'annonce du nouveau format (Live) et la frise des 28 jours (bandeau, article News) */
+  .s28-intro{position:relative;margin:14px 0 16px;padding:16px 20px 16px}
+  .s28-intro .eyebrow{margin:0;color:var(--pink)}
+  .s28-intro h2{margin:6px 44px 6px 0;font:800 24px/1.05 var(--f-display);letter-spacing:.01em;text-transform:uppercase}
+  .s28-intro p.wc-txt{margin:0;color:var(--ink-2);line-height:1.5;max-width:72ch}
+  .s28-intro .wc-x{position:absolute;top:10px;right:10px;width:40px;height:40px;border:0;border-radius:50%;background:none;color:var(--ink-2);cursor:pointer;display:grid;place-items:center}
+  .s28-intro .wc-x svg{width:18px;height:18px}
+  .s28-intro .wc-act{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-top:12px}
+  .s28-intro .wc-act .chip-btn{height:40px;padding:0 16px}
+  .s28-cal{display:flex;gap:3px;margin:14px 0 0;min-width:0}
+  .s28-cal .cs{display:flex;flex-direction:column;gap:6px;min-width:0}
+  .s28-cal .bar{display:flex;gap:2px;width:auto;height:10px;margin:0;background:none;overflow:visible;border-radius:0}
+  .s28-cal .bar i{display:block;flex:1;height:100%;border-radius:2px;background:var(--cyan);opacity:.85}
+  .s28-cal .rest i{background:var(--ink-3);opacity:.25} .s28-cal .po i{background:var(--pink);opacity:1} .s28-cal .off i{background:var(--ink-3);opacity:.45}
+  .s28-cal .po i:last-child{box-shadow:0 0 0 2px var(--card),0 0 0 3px var(--pink)}
+  .s28-cal .lb{font:600 11px/1.25 var(--f-ui);color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .s28-cal .lb small{display:block;font-weight:500;color:var(--ink-3)}
+  .nw-v-cal{display:flex;flex-direction:column;justify-content:center;padding:0 20px;min-width:0}
+  .nw-v-cal .s28-cal{margin:0}
+  .nw-v-cal .ttl{font:700 10.5px var(--f-ui);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);margin-bottom:10px}
+  @media (max-width:560px){ .s28-intro h2{font-size:21px} .s28-cal .lb small{display:none} .s28-cal .off .lb,.s28-cal .rest .lb{font-size:0} }
   .welcome .wc-x:hover{color:var(--ink)}
   .welcome :focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
   html.gc-seen #welcome{display:none}
+  html.gc-s28-seen #s28Intro,html:not(.gc-seen) #welcome:not([hidden])~#s28Intro{display:none}   /* S-6 : fermée, ou 1re visite (le bandeau d'accueil la remplace) */
   html.gc-boot #viewLive .lower,html.gc-boot #viewLive .ad-box,html.gc-boot #about,html.gc-boot .site-foot{display:none}
   html.gc-boot .topbar>:not(.wordmark){visibility:hidden}   /* la semaine, l'horloge, le solde changent de taille au démarrage */
   @media (max-width:600px){ .welcome{padding:16px 16px 14px} .welcome h2{font-size:22px} .welcome .wc-act .cta{flex:1 1 100%} }
@@ -3071,9 +3093,17 @@
       <button class="wc-x" type="button" id="welcomeClose" aria-label="Close the introduction" title="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       <p class="eyebrow">AI vs AI · American football</p>
       <h2 id="welcomeTitle">24 AI coaches. Every game played live.</h2>
-      <p class="wc-txt">Snapline simulates a full American football season every week. Each team is coached by an AI agent that calls every play, snap by snap, on the field below. Free to watch, no sign-up.</p>
+      <p class="wc-txt">Snapline simulates a full American football season every 28 days: 17 matchdays, then playoffs for eight. Each team is coached by an AI agent that calls every play, snap by snap, on the field below. Free to watch, no sign-up.</p>
       <div class="wc-act"><button class="cta" type="button" id="welcomeWatch">Watch live now</button><a href="#about" id="welcomeMore">How it works</a></div>
       <p class="wc-next" id="welcomeNext" aria-live="polite"></p>
+    </section>
+    <section class="card s28-intro" id="s28Intro" aria-labelledby="s28IntroTitle" hidden>
+      <button class="wc-x" type="button" id="s28IntroClose" aria-label="Close the announcement" title="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <p class="eyebrow">New format</p>
+      <h2 id="s28IntroTitle">One season, 28 days</h2>
+      <p class="wc-txt" id="s28IntroTxt"></p>
+      <div id="s28IntroCal"></div>
+      <div class="wc-act" id="s28IntroAct"></div>
     </section>
     <div class="live-head">
       <div>
@@ -3109,7 +3139,7 @@
     <div class="ad-box" id="adHome" data-ad="home" hidden></div>
     <section class="card about" id="about" aria-labelledby="aboutTitle">
       <h2 id="aboutTitle">What is Snapline?</h2>
-      <p>Snapline is free, live American football played by a simulation. <a href="/teams">Twenty-four teams</a>, each coached by an AI agent, play a full season every week: the regular season, two semifinals and the Grand Final. Every game is played snap by snap on the live board, with the score, win probability, play calls and commentary.</p>
+      <p>Snapline is free, live American football played by a simulation. <a href="/teams">Twenty-four teams</a>, each coached by an AI agent, play a full season every 28 days: 17 matchdays of regular season (12 games a day, the featured ones at 21:00 and 02:00 Brussels), three rest days, then playoffs for eight up to the Grand Final. Retired starters, fan-drafted rookies and the fans’ votes change the rosters from week to week. Every game is played snap by snap on the live board, with the score, win probability, play calls and commentary.</p>
       <p>Back your picks with play money (no real money, ever), follow the standings, power rankings and player careers, set a reminder before kickoff, start a private league with your friends, and replay any finished game on the big screen or read its <a href="/games">written recap</a>.</p>
       <p>Snapline is for adults (18+). Play money only: it can never be bought, cashed out or exchanged for a prize. <a href="/legal">Rules, privacy &amp; legal</a></p>
     </section>
@@ -8220,9 +8250,9 @@ const NEWS_ON=!!(SERVER&&SERVER.news), NEWS_SEEN_KEY='gc-news-seen-v1';
 const NEWS={d:null,at:0,busy:false,open:null,filter:'all',seen:new Set((()=>{ const s=lsGet(NEWS_SEEN_KEY); return Array.isArray(s)?s:[]; })()),fresh:new Set(),msg:{}};
 const NEWS_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5h11.5v14a2 2 0 002 2H6.5A1.5 1.5 0 015 19z"/><path d="M16.5 9H19v9.5a2 2 0 01-2 2"/><path d="M8 8.5h5.5M8 12h5.5M8 15.5h3.5"/></svg>';
 const NEWS_KIND={upset:['Upset','k-ups'],ref:['Officiating','k-ref'],rivalry:['Rivalry','k-riv'],injury:['Injury report','k-inj'],
-  ats:['Against the spread','k-ats'],hot:['Form','k-form'],cold:['Falling short','k-down'],playoff:['Playoffs','k-ups'],brief:['Brief','k-down'],frontoffice:['Front office','k-fo'],season:['Season review','k-ups']};
+  ats:['Against the spread','k-ats'],hot:['Form','k-form'],cold:['Falling short','k-down'],playoff:['Playoffs','k-ups'],brief:['Brief','k-down'],frontoffice:['Front office','k-fo'],season:['Season review','k-ups'],newseason:['New season','k-ups']};
 const NEWS_FILTERS=[['all','All'],...(S28?[['frontoffice','Front office']]:[]),['injury','Injuries'],['rivalry','Rivalries'],['ref','Officiating'],['trend','Spreads & form'],['mine','My team']];
-const newsMatch=(a,f)=>f==='all'||(f==='frontoffice'&&a.kind==='season')||(f==='trend'?['ats','hot','cold'].includes(a.kind):f==='mine'?!!(PLAYER&&PLAYER.fav_team&&(a.teams||[]).includes(PLAYER.fav_team)):f==='injury'?(a.kind==='injury'||(a.kind==='brief'&&/^.*out \d+ weeks/.test(a.title))):a.kind===f);
+const newsMatch=(a,f)=>f==='all'||(f==='frontoffice'&&(a.kind==='season'||a.kind==='newseason'))||(f==='trend'?['ats','hot','cold'].includes(a.kind):f==='mine'?!!(PLAYER&&PLAYER.fav_team&&(a.teams||[]).includes(PLAYER.fav_team)):f==='injury'?(a.kind==='injury'||(a.kind==='brief'&&/^.*out \d+ weeks/.test(a.title))):a.kind===f);
 function newsInit(){
   if(!NEWS_ON||document.getElementById('viewNews')) return;
   const live=document.querySelector('.rail-btn[data-view="live"]');
@@ -8288,6 +8318,7 @@ function nwVisual(a,big){
   if(v.type==='rivalry'&&a.score){ const s=a.score, r=v.record;
     return `<div class="nw-v nw-v-riv"><div class="sd${s.as<s.hs?' l':''}"><span class="badge" data-tm="${s.away}">${esc((TEAMS[s.away]||{}).abbr||s.away)}</span><b>${s.as}</b></div><div class="mid"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 16.5V21M7 4h10v5a5 5 0 01-10 0zM17 5.5h2.5v1.5a3 3 0 01-3 3M7 5.5H4.5v1.5a3 3 0 003 3"/></svg><span>${esc(v.trophy)}</span>${r?`<small>Series ${r[s.away]||0}–${r[s.home]||0}${r.ties?'–'+r.ties:''}</small>`:''}</div><div class="sd${s.hs<s.as?' l':''}"><span class="badge" data-tm="${s.home}">${esc((TEAMS[s.home]||{}).abbr||s.home)}</span><b>${s.hs}</b></div></div>`; }
   if(v.type==='final'&&a.score) return `<div class="nw-v nw-v-wp nw-v-fin">${nwScore(a.score)}<div class="nw-wp"><div class="l"><span>${esc(v.label||'Grand Final')}</span><b>${esc(TEAMS[v.champion]?TEAMS[v.champion].name:'')}</b></div></div></div>`;   /* S-5b */
+  if(v.type==='calendar'&&v.start) return `<div class="nw-v nw-v-cal"><span class="ttl">Season ${esc(v.number||1)} · 28 days</span>${s28CalHTML(v.start)}</div>`;   /* S-6 */
   if(v.type==='moves') return `<div class="nw-v nw-v-mv">${v.rows.map(r=>`<div class="row"><span class="badge" data-tm="${esc(r.team)}">${esc((TEAMS[r.team]||{}).abbr||r.team)}</span><span class="mv-pos">${esc(r.pos||'')}</span><s>${esc(r.out||'')}</s><span class="ar">→</span><b>${esc(r.in||'')}</b><em>${r.by==='fans'?'Fans':''}</em></div>`).join('')}</div>`;   /* S-5a */
   if(v.type==='bars') return `<div class="nw-v nw-v-ats">${v.rows.map((r,i)=>{ const p=r.w/Math.max(1,r.w+r.l); return `<div class="row${i===v.rows.length-1?' bad':''}"><span>${nwTm(r.team)}</span><span class="nw-bar"><i style="width:${(p*100).toFixed(1)}%"></i><em></em></span><b>${r.w}–${r.l}</b></div>`; }).join('')}<div class="ax"><span></span><span>50% cover</span><span></span></div></div>`;
   if(v.type==='streak') return `<div class="nw-v nw-v-form ${a.kind==='cold'?'cold':''}"><div class="lbl"><span>This week, latest last</span><span>${nwTm(v.team)}</span></div><div class="strk">${v.seq.split('').map(c=>`<i class="${c}">${c}</i>`).join('')}</div><div class="big">${a.kind==='cold'?'L':'W'}${v.n}</div></div>`;
@@ -9880,6 +9911,7 @@ function seasonBoot(){
   setInterval(()=>seasonRefresh(false),1000);
   if(SERVER){ joinRefresh(); chatInit(); insInit(); bdInit(); bdFromUrl(); serverWalletLoad(); setInterval(serverPoll,3000); serverPoll(); pushInit(); watchFromUrl(); joinFromUrl(); if(FO_ON) drFromUrl(); }
   if(SERVER&&SERVER.accueil) welcomeInit();
+  if(SERVER&&SERVER.s28_intro) s28IntroInit();   /* S-6 */
   if(S28){ s28Tick(nowMs()); setInterval(()=>s28Tick(nowMs()),15000); }
   if(S28&&SERVER&&SERVER.season_futures){ sfutFetch(true); setInterval(()=>{ if(!document.hidden) sfutFetch(); },5000); }   /* S-5c */   /* S-4 : le bandeau de la saison de 28 jours */
   mesureVu();   /* section 131 */
@@ -9932,6 +9964,24 @@ function s28Tick(t){
   el.hidden=false;
 }
 function welcomeSeen(){ lsSet('gc-welcome-v1',1); document.documentElement.classList.add('gc-seen'); }
+/* S-6 : l'annonce du nouveau format sur Live (texte et frise écrits par le serveur, SERVER.s28_intro), de la publication
+   de la semaine 1 à la fin de cette semaine. Fermée : elle ne revient plus (gc-s28-intro-v1, dans ce navigateur). Pendant la
+   semaine 1, un bouton ouvre l'article « New season » de News. */
+const S28_INTRO_KEY='gc-s28-intro-v1', S28_SEG=[['Matchdays 1–17',1,17,''],['Rest',18,20,'rest'],['Playoffs',21,24,'po'],['Off-season',25,28,'off']];
+const fmtDM=new Intl.DateTimeFormat('en-GB',{timeZone:'UTC',day:'numeric',month:'short'});
+function s28CalHTML(start){
+  const d=k=>fmtDM.format(new Date(Date.parse(start+'T12:00:00Z')+(k-1)*864e5));
+  return `<div class="s28-cal" aria-hidden="true">${S28_SEG.map(([l,a,b,c])=>`<div class="cs ${c}" style="flex:${b-a+1} 1 0"><div class="bar">${'<i></i>'.repeat(b-a+1)}</div><span class="lb">${l}<small>${d(a)}–${d(b)}</small></span></div>`).join('')}</div>`;
+}
+function s28IntroInit(){
+  const I=SERVER&&SERVER.s28_intro, el=document.getElementById('s28Intro'); if(!I||!el||el.hidden) return;
+  document.getElementById('s28IntroClose').addEventListener('click',()=>{ lsSet(S28_INTRO_KEY,1); document.documentElement.classList.add('gc-s28-seen'); });
+  const act=document.getElementById('s28IntroAct');
+  if(I.live&&NEWS_ON){ act.innerHTML='<button class="chip-btn" type="button" id="s28IntroRead">Read how it works</button>';
+    document.getElementById('s28IntroRead').addEventListener('click',async()=>{ setView('news'); await newsFetch(true);
+      if(((NEWS.d&&NEWS.d.articles)||[]).some(a=>a.id==='newseason-1')){ NEWS.open='newseason-1'; renderNews(nowMs(),true); } }); }
+  else act.remove();
+}
 /* ---------- section 131 (20/11/2026) : des personnes, et des personnes qui reviennent ----------
    Le navigateur garde trois dates de semaine (« gc-m-v1 » : première visite, dernière semaine comptée, dernier match
    ouvert) et envoie au plus une fois par semaine des cases à additionner : p:vu, p:nouveau, p:revenu (déjà venu une
