@@ -4155,6 +4155,22 @@ série du classement cumulé.
   28 days ».
 - **Tests** : `test_saison28_serveur.NouvelleSaison`, `.Bandeau` ; `outils/site/test_saison28.js` (bandeau, frise,
   article, fermeture qui tient).
+### 145. Saison de 28 jours, S-6b : History par saison (02/12/2026)
+
+- **Une saison = 28 jours** (`moteur/histoire.py`, version `histoire-2`) : les semaines dont le week.json porte
+  `season.number` sont regroupées en une seule saison (étiquette « S1 », `weeks` = leurs index) ; les semaines d'avant le
+  04/12/2026 restent chacune une saison (« W9 »). Chaque saison, record d'une saison, ligne de carrière et titre porte
+  `label` ; un record d'un match porte « S1 W2 ». Champion = vainqueur de la Grand Final (jour 24), saison terminée quand
+  elle est jouée ; en cours : « X of 211 games played ». Playoffs d'une franchise = une participation par saison (quarts
+  en saison de 28 jours, demi-finales avant).
+- **La semaine 10 arrêtée** (`serveur._coupure`) : ses matchs programmés après l'ouverture de la semaine 1 (vendredi
+  04/12) ne comptent pas, ni dans History ni sur `/weeks/10` et `/games` ; sa saison n'a pas de champion (« Stopped
+  early · no playoffs: the league moved to 28-day seasons »).
+- **Site** : History › Seasons (« S1 », « 28-day season »), Franchises (titres « S1 »), Records et carrières (`hLab`) ;
+  sous-titre mis à jour. **Pages** : fiche franchise (« Season 1 » / « Week 9 », texte de l'historique), `/weeks/<n>`
+  (« Week 1 of Season 1 », semaine 10 arrêtée), `/games` (« Season 1, week 1 »).
+- Tests : `test_histoire.TestSaison28`, `test_saison28_serveur.Coupure`.
+
 
 ### Annexe — `.github/workflows/semaine.yml`
 

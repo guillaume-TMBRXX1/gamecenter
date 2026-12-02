@@ -1771,12 +1771,15 @@ def week_results(index: int, request: Request):
     w = next((w for w in _semaines_ouvertes(t) if w.doc["week"]["index"] == index), None)
     if w is None:
         raise HTTPException(404)
-    jeux = [g for g in w.sched if w.status(g, t) == "final"]
+    cut = _coupure(w)                                # S-6b : la semaine 10, arrêtée le jeudi soir
+    jeux = [g for g in w.sched if w.status(g, t) == "final" and not (cut is not None and g["ko"] >= cut)]
     resume = None
-    if w.final is not None and w.fini(t):
-        resume = next((x for x in league_history(t, True).get("seasons") or [] if x.get("week") == index), None)
-        resume = resume or {"champion": w.doc.get("champion"), "runner_up": w.doc.get("runner_up")}
-    s = _recaps.page_semaine(index, jeux, len(w.sched), w.doc["teams"], resume, _origine(request), _franchises_tete())
+    if w.final is not None and w.fini(t) and cut is None:
+        resume = next((x for x in league_history(t, True).get("seasons") or [] if index in (x.get("weeks") or [x.get("week")])), None)
+        resume = resume or {"champion": w.doc.get("champion") or (w.season or {}).get("champion"),
+                            "runner_up": w.doc.get("runner_up")}
+    s = _recaps.page_semaine(index, jeux, len(w.sched), w.doc["teams"], resume, _origine(request), _franchises_tete(),
+                             saison=w.season, coupee=cut is not None)
     return HTMLResponse(s, headers={"Cache-Control": "public, max-age=600"})
 
 
@@ -1785,15 +1788,20 @@ def games_index(request: Request):
     t = now_ms()
     ws = _semaines_ouvertes(t)
     sem = []
+    joue = lambda w, g, cut: w.status(g, t) == "final" and not (cut is not None and g["ko"] >= cut)
+    cuts = {id(w): _coupure(w) for w in ws}          # S-6b : la semaine 10, arrêtée le jeudi soir
     for w in reversed(ws):
-        fin = w.fini(t)
-        n = sum(1 for g in w.sched if w.status(g, t) == "final")
+        cut = cuts[id(w)]
+        fin = w.fini(t) and cut is None
+        n = sum(1 for g in w.sched if joue(w, g, cut))
         if n:
-            sem.append({"index": w.doc["week"]["index"], "champion": w.doc.get("champion") if fin else None,
-                        "played": n, "total": len(w.sched)})
+            sz = w.season or {}
+            sem.append({"index": w.doc["week"]["index"], "champion": (w.doc.get("champion") or sz.get("champion")) if fin else None,
+                        "played": n, "total": n if cut is not None else len(w.sched), "cut": cut is not None,
+                        "season": sz.get("number"), "season_week": sz.get("week")})
     derniers = []
     for w in reversed(ws):
-        derniers += sorted((g for g in w.sched if w.status(g, t) == "final"), key=lambda g: g["end"], reverse=True)
+        derniers += sorted((g for g in w.sched if joue(w, g, cuts[id(w)])), key=lambda g: g["end"], reverse=True)
         if len(derniers) >= 12:
             break
     teams = ws[-1].doc["teams"] if ws else {}
@@ -3509,36 +3517,51 @@ def _feuille(w, gid):
     return fm[gid]
 
 
+def _coupure(w, nx=None):
+    """S-6b : l'instant où une semaine est arrêtée par l'ouverture de la suivante (la semaine 10, avant la saison 1 du
+    04/12/2026 : ses matchs programmés après ne sont pas joués), ou None."""
+    if nx is None:
+        tout = sorted(load_weeks().values(), key=lambda x: x.monday)
+        nx = next((b for a, b in zip(tout, tout[1:]) if a is w), None)
+    return nx.open if nx is not None and w.last is not None and nx.open < w.last["ko"] else None
+
+
 def league_history(t, finished_weeks=False):
     """Histoire de la ligue à l'instant t : semaines publiées, matchs TERMINÉS seulement (rien d'un match pas encore joué).
     finished_weeks : seulement les semaines dont la Grand Final est jouée (réglage « Hide scores » du site).
     À partir de la semaine HIST_DEPUIS. Mis en cache tant qu'aucun match ne se termine."""
-    ws = [w for w in sorted(load_weeks().values(), key=lambda w: w.monday)
-          if w.open <= t and w.doc["week"]["index"] >= HIST_DEPUIS]
+    tout = sorted(load_weeks().values(), key=lambda w: w.monday)
+    suite = {id(a): b for a, b in zip(tout, tout[1:])}
+    ws = [w for w in tout if w.open <= t and w.doc["week"]["index"] >= HIST_DEPUIS]
     sem, cle = [], []
     for w in ws:
-        fini = w.fini(t)
-        if finished_weeks and not fini:
+        # S-6b : une semaine arrêtée par l'ouverture de la suivante (la semaine 10, avant la saison 1 du 04/12) : ses
+        # matchs programmés après cette ouverture ne sont pas joués, et sa saison ne se termine pas
+        cut = _coupure(w, suite.get(id(w)))
+        coupe = cut is not None
+        fini = w.fini(t) and not coupe
+        if finished_weeks and not fini and not (coupe and cut <= t):
             continue
-        gs = [g for g in w.sched if w.status(g, t) == "final"]
+        gs = [g for g in w.sched if w.status(g, t) == "final" and not (coupe and g["ko"] >= cut)]
         if not gs:
             continue
-        cle.append((w.start, len(gs)))
-        sem.append((w, gs, fini))
+        cle.append((w.start, len(gs), coupe and cut <= t))
+        sem.append((w, gs, fini, coupe, cut))
     cle = tuple(cle)
     with _HIST_LOCK:
         if cle not in _HIST:
             if len(_HIST) > 8:
                 _HIST.clear()
             _HIST[cle] = _histoire.histoire([{"index": w.doc["week"]["index"], "start": w.start, "doc": w.doc,
-                                               "terminee": fini, "matchs": [(g, _feuille(w, g["id"])) for g in gs]}
-                                              for w, gs, fini in sem])
+                                               "terminee": fini, "coupee": coupe and cut_t <= t,
+                                               "matchs": [(g, _feuille(w, g["id"])) for g in gs]}
+                                              for w, gs, fini, coupe, cut_t in sem])
         return _HIST[cle]
 
 
 @app.get("/api/league/history")
 def api_league_history(finished_weeks: int = 0):
-    """Saisons (une par semaine), franchises, records (un match, une saison, une carrière). Sans les carrières détaillées
+    """Saisons (une par semaine jusqu'au 03/12/2026, puis une par saison de 28 jours), franchises, records (un match, une saison, une carrière). Sans les carrières détaillées
     (voir /api/league/career/{id})."""
     t = now_ms()
     h = league_history(t, bool(finished_weeks))

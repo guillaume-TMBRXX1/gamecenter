@@ -1,7 +1,9 @@
 """Histoire de la ligue, records et stats de carrière (bloc 2, étape 5).
 
 Tout se calcule à partir de ce qui est déjà enregistré (week.json et GameFeed de chaque semaine) : rien ne change dans le
-moteur ni dans le calcul du samedi. Chaque semaine est une saison complète (saison régulière, demi-finales, Grand Final).
+moteur ni dans le calcul de la semaine. Jusqu'au 03/12/2026, chaque semaine est une saison complète (saison régulière,
+demi-finales, Grand Final) ; à partir du 04/12/2026 (S-6b), une saison dure 28 jours : ses semaines (week.json avec
+« season » : {number, week}) sont regroupées en une seule saison (« S1 »), les anciennes gardent leur étiquette « W9 ».
 
   feuille_de_match(feed) : statistiques d'un match par joueur (mêmes règles que le Match centre du site, computeStats),
                            plus longue action, plus long field goal, plus long retour de coup d'envoi ;
@@ -13,7 +15,7 @@ existent (semaine du 19/10/2026), sans revenir sur les saisons précédentes.
 """
 import re
 
-VERSION = "histoire-1"
+VERSION = "histoire-2"
 
 _FG_YDS = re.compile(r"(\d+)\s*yds", re.I)
 _CREDIT = {"TACKLE": "tk", "SACK": "sk", "INTERCEPTION": "int", "PASS_DEFENDED": "pd"}   # fumbles provoqués : absents des GameFeed
@@ -154,38 +156,69 @@ def _top(lignes, cle, n=TOP):
     return lignes[:n]
 
 
+def _groupes(semaines):
+    """Les saisons : une par semaine avant le format de 28 jours, une par numéro de saison ensuite (S-6b)."""
+    out = []
+    for S in semaines:
+        sn = (S["doc"].get("season") or {}).get("number")
+        if sn is not None and out and out[-1][0] == sn:
+            out[-1][1].append(S)
+        else:
+            out.append((sn, [S]))
+    return out
+
+
+def _etiquette_match(S):
+    """Étiquette de la semaine d'un match : « W9 » (semaine-saison) ou « S1 W2 » (semaine 2 de la saison 1)."""
+    sz = S["doc"].get("season") or {}
+    return f"S{sz['number']} W{sz.get('week')}" if sz.get("number") is not None else f"W{S['index']}"
+
+
+# nombre de matchs d'une saison de 28 jours : 17 journées de 12 matchs, 4 quarts, 2 demi-finales, la finale
+MATCHS_SAISON28 = 17 * 12 + 4 + 2 + 1
+
+
 def histoire(semaines):
     """semaines : [{"index", "start", "doc" (week.json), "matchs": [(entrée du calendrier, feuille_de_match)],
-    "terminee": bool (Grand Final jouée)}], dans l'ordre. Seuls les matchs donnés comptent (matchs terminés).
+    "terminee": bool (semaine jouée), "coupee": bool (arrêtée avant sa fin)}], dans l'ordre. Seuls les matchs donnés comptent (matchs terminés).
+    Les semaines d'une même saison de 28 jours (doc["season"]["number"]) forment une seule saison.
 
-    Renvoie {"version", "seasons", "franchises", "records": {"game", "season", "career"}, "careers"}."""
+    Renvoie {"version", "seasons", "franchises", "records": {"game", "season", "career"}, "careers"}. Chaque saison, record
+    d'une saison et ligne de carrière porte « week » (index de sa première semaine, pour l'ordre) et « label » (« W9 » ou
+    « S1 »)."""
     saisons, franchises, carrieres = [], {}, {}
     rec_match = {c: [] for c, _ in CATEGORIES + LONGUES}
     rec_equipe = {"pts": [], "margin": [], "total": []}
     rec_saison = {c: [] for c, _ in CATEGORIES}
     rec_saison_eq = {"pts": [], "wins": []}
 
-    for S in semaines:
-        doc, idx = S["doc"], S["index"]
-        equipes = doc.get("teams") or {}
+    for sn, groupe in _groupes(semaines):
+        idx = groupe[0]["index"]
+        label = f"S{sn}" if sn is not None else f"W{idx}"
+        equipes = {}
+        for S in groupe:
+            equipes.update(S["doc"].get("teams") or {})
         par_joueur, bilans = {}, {a: {"w": 0, "l": 0, "t": 0, "pf": 0, "pa": 0} for a in equipes}
-        finale = None
-        for g, F in S["matchs"]:
+        finale, en_playoffs, matchs = None, set(), []
+        for S in groupe:
+          for g, F in S["matchs"]:
+            matchs.append(g)
             h, a, sc = F["home"], F["away"], F["score"]
             ph = g.get("phase")
-            ctx = {"week": idx, "game": g["id"], "phase": ph}
+            ctx = {"week": S["index"], "label": _etiquette_match(S), "game": g["id"], "phase": ph}
             for j in F["joueurs"].values():
                 adv = a if j["team"] == h else h
                 q = par_joueur.setdefault(_cle(j), dict({c: 0 for c in CHAMPS}, id=j["id"], name=j["name"],
                                                         team=j["team"], pos=j["pos"], games=set()))
                 _ajoute(q, j)
+                q["team"] = j["team"]
                 q["games"].add(g["id"])
                 for c, _ in CATEGORIES + LONGUES:
                     if j.get(c, 0) > 0:
                         rec_match[c].append(dict(ctx, id=j["id"], name=j["name"], team=j["team"], opp=adv, value=j[c]))
-            for s, o in (("home", "away"), ("away", "home")):
-                t = F[s]
-                rec_equipe["pts"].append(dict(ctx, team=t, opp=F[o], value=sc[s], score=f"{sc[s]}-{sc[o]}"))
+            for s_, o in (("home", "away"), ("away", "home")):
+                t = F[s_]
+                rec_equipe["pts"].append(dict(ctx, team=t, opp=F[o], value=sc[s_], score=f"{sc[s_]}-{sc[o]}"))
             m = abs(sc["home"] - sc["away"])
             gagnant = h if sc["home"] >= sc["away"] else a
             perdant = a if gagnant == h else h
@@ -193,13 +226,16 @@ def histoire(semaines):
             rec_equipe["margin"].append(dict(ctx, team=gagnant, opp=perdant, value=m, score=sco))
             rec_equipe["total"].append(dict(ctx, team=h, opp=a, value=sc["home"] + sc["away"], score=f"{sc['away']}-{sc['home']}"))
             if ph == "regular":
-                for s, o in (("home", "away"), ("away", "home")):
-                    b = bilans.setdefault(F[s], {"w": 0, "l": 0, "t": 0, "pf": 0, "pa": 0})
-                    b["pf"] += sc[s]
+                for s_, o in (("home", "away"), ("away", "home")):
+                    b = bilans.setdefault(F[s_], {"w": 0, "l": 0, "t": 0, "pf": 0, "pa": 0})
+                    b["pf"] += sc[s_]
                     b["pa"] += sc[o]
-                    b["w" if sc[s] > sc[o] else "l" if sc[s] < sc[o] else "t"] += 1
+                    b["w" if sc[s_] > sc[o] else "l" if sc[s_] < sc[o] else "t"] += 1
+            elif ph in ("quarterfinal", "semifinal", "ai_bowl"):
+                # playoffs : les quarts (saison de 28 jours) ou les demi-finales (semaine-saison), une fois par saison
+                en_playoffs.update(x for x in (g.get("home"), g.get("away")) if x)
             if ph == "ai_bowl":
-                finale = {"home": h, "away": a, "score": sc, "game": g["id"]}
+                finale = {"home": h, "away": a, "score": sc, "game": g["id"], "doc": S["doc"], "fini": bool(S.get("terminee"))}
 
         # meilleur bilan de la saison régulière (matchs terminés) et leaders de la saison
         def pct(b):
@@ -216,44 +252,58 @@ def histoire(semaines):
             top = _top([dict(id=x["id"], name=x["name"], team=x["team"], value=x[c]) for x in lignes], "value", 1)
             if top:
                 leaders[c] = top[0]
-        semis = [g for g, _ in S["matchs"] if g.get("phase") == "semifinal"]
-        termine = bool(S.get("terminee"))
-        saisons.append({"week": idx, "start": S["start"], "teams": len(equipes), "complete": termine,
-                        "games": len(S["matchs"]), "games_total": len(doc.get("schedule") or []),
-                        "champion": doc.get("champion") if termine else None,
-                        "runner_up": doc.get("runner_up") if termine else None,
-                        "final": finale if termine else None, "best_record": meilleur, "leaders": leaders})
+        termine = finale is not None and finale["fini"]
+        champion = runner_up = None
+        if termine:
+            d = finale["doc"]
+            champion = d.get("champion") or (d.get("season") or {}).get("champion")
+            if not champion:
+                sc = finale["score"]
+                champion = finale["home"] if sc["home"] > sc["away"] else finale["away"]
+            runner_up = d.get("runner_up") or (finale["away"] if champion == finale["home"] else finale["home"])
+        total = sum(len(S["doc"].get("schedule") or []) for S in groupe)
+        if sn is not None and not termine:
+            total = max(total, MATCHS_SAISON28)
+        coupee = sn is None and any(S.get("coupee") for S in groupe)   # arrêtée par le passage au format de 28 jours
+        if coupee:
+            total = len(matchs)
+        saisons.append({"week": idx, "label": label, "season": sn, "weeks": [S["index"] for S in groupe], "cut": coupee,
+                        "start": groupe[0]["start"], "teams": len(equipes), "complete": termine,
+                        "games": len(matchs), "games_total": total,
+                        "champion": champion, "runner_up": runner_up,
+                        "final": {k: finale[k] for k in ("home", "away", "score", "game")} if termine else None,
+                        "best_record": meilleur, "leaders": leaders})
 
         # franchises : bilans, titres, finales, playoffs
         for t, b in bilans.items():
             fr = franchises.setdefault(t, {"team": t, "seasons": 0, "w": 0, "l": 0, "t": 0, "pf": 0, "pa": 0,
-                                           "playoffs": 0, "finals": 0, "titles": 0, "title_weeks": []})
+                                           "playoffs": 0, "finals": 0, "titles": 0, "title_weeks": [], "title_labels": []})
             if b["w"] + b["l"] + b["t"]:
                 fr["seasons"] += 1
             for x in ("w", "l", "t", "pf", "pa"):
                 fr[x] += b[x]
-        for g in semis:
-            for s in ("home", "away"):
-                if g.get(s) in franchises:
-                    franchises[g[s]]["playoffs"] += 1
+        for t in en_playoffs:
+            if t in franchises:
+                franchises[t]["playoffs"] += 1
         if termine:
-            for t in (doc.get("champion"), doc.get("runner_up")):
+            for t in (champion, runner_up):
                 if t in franchises:
                     franchises[t]["finals"] += 1
-            if doc.get("champion") in franchises:
-                franchises[doc["champion"]]["titles"] += 1
-                franchises[doc["champion"]]["title_weeks"].append(idx)
+            if champion in franchises:
+                franchises[champion]["titles"] += 1
+                franchises[champion]["title_weeks"].append(idx)
+                franchises[champion]["title_labels"].append(label)
         for t, b in bilans.items():
             if b["w"] + b["l"] + b["t"]:
-                rec_saison_eq["pts"].append({"week": idx, "team": t, "value": b["pf"], "complete": termine})
-                rec_saison_eq["wins"].append({"week": idx, "team": t, "value": b["w"], "record": f"{b['w']}-{b['l']}" + (f"-{b['t']}" if b["t"] else ""), "complete": termine})
+                rec_saison_eq["pts"].append({"week": idx, "label": label, "team": t, "value": b["pf"], "complete": termine})
+                rec_saison_eq["wins"].append({"week": idx, "label": label, "team": t, "value": b["w"], "record": f"{b['w']}-{b['l']}" + (f"-{b['t']}" if b["t"] else ""), "complete": termine})
 
         # saisons des joueurs : records d'une saison, carrières
         for k, x in par_joueur.items():
-            ligne = dict({c: x[c] for c in CHAMPS}, week=idx, team=x["team"], games=len(x["games"]))
+            ligne = dict({c: x[c] for c in CHAMPS}, week=idx, label=label, team=x["team"], games=len(x["games"]))
             for c, _ in CATEGORIES:
                 if x[c] > 0:
-                    rec_saison[c].append({"week": idx, "id": x["id"], "name": x["name"], "team": x["team"],
+                    rec_saison[c].append({"week": idx, "label": label, "id": x["id"], "name": x["name"], "team": x["team"],
                                           "value": x[c], "complete": termine})
             cr = carrieres.setdefault(k, {"id": x["id"], "name": x["name"], "pos": x["pos"], "seasons": []})
             cr["pos"] = x["pos"] or cr["pos"]

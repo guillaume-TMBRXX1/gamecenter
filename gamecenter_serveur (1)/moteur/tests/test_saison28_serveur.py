@@ -399,5 +399,18 @@ class Generateur(unittest.TestCase):
         self.assertTrue(G.week_start_ok(date(2026, 11, 30)))
 
 
+@unittest.skipUnless(serveur is not None, "serveur.py non importable")
+class Coupure(unittest.TestCase):
+    """S-6b : une semaine arrêtée par l'ouverture de la suivante (la semaine 10)."""
+    class _W:
+        def __init__(self, monday, open_, last_ko):
+            self.monday, self.open, self.last = monday, open_, {"ko": last_ko}
+
+    def test_coupure(self):
+        w10, s1 = self._W(1, 0, 500), self._W(2, 300, 900)
+        self.assertEqual(serveur._coupure(w10, s1), 300)              # ses matchs de 300 et après ne sont pas joués
+        self.assertIsNone(serveur._coupure(s1, self._W(3, 1000, 2000)))   # la suivante ouvre après son dernier match
+
+
 if __name__ == "__main__":
     unittest.main()

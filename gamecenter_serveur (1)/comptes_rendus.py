@@ -567,17 +567,29 @@ def ligne_resultat(g, teams):
     return (f'<li><a href="/games/{e(g["id"])}">{e(titre_match(g, r.get("home", 0), r.get("away", 0), teams))}</a></li>')
 
 
-def page_semaine(sem, jeux, total, teams, resume, origine, tete=""):
+def page_semaine(sem, jeux, total, teams, resume, origine, tete="", saison=None, coupee=False):
     """/weeks/<n> : les résultats d'une semaine (matchs terminés seulement), par tour, avec liens vers les comptes rendus.
     jeux : matchs terminés (entrées du calendrier, avec « result ») ; total : nombre de matchs de la semaine ;
-    resume : {"champion", "runner_up", "best_record", "leaders"} de la saison (semaine terminée) ou None."""
+    resume : {"champion", "runner_up", "best_record", "leaders"} de la saison (semaine terminée) ou None.
+    S-6b : saison = doc["season"] d'une semaine de saison de 28 jours ({number, week}) ; coupee : la semaine 10, arrêtée
+    le jeudi 03/12/2026 au passage au format de 28 jours."""
     parts = ['<a class="back" href="/">← Back to Snapline</a><a class="back" href="/games">All weeks</a>',
              f"<h1>Week {sem} results</h1>"]
     reste = total - len(jeux)
-    parts.append(f'<p class="lead">Every Snapline week is a full season of American football: a regular season in which '
-                 f"each of the 24 franchises plays all the others once, two conference finals and the Grand Final. "
-                 + (f"{len(jeux)} of {total} games have been played so far; the others are still to come."
-                    if reste > 0 else f"All {total} games have been played.") + "</p>")
+    compte = (f"{len(jeux)} of {total} games have been played so far; the others are still to come."
+              if reste > 0 else f"All {total} games have been played.")
+    if saison and saison.get("number") is not None:
+        intro = (f"Week {saison.get('week')} of Season {saison['number']}. A Snapline season lasts 28 days: 17 matchdays in "
+                 "which each of the 24 franchises plays 17 games, then quarter-finals, semi-finals and the Grand Final "
+                 "for the top eight. ")
+    elif coupee:
+        intro = ("The last one-week season of Snapline. It stopped on Thursday night, before its Friday games, conference "
+                 "finals and Grand Final, when the league moved to 28-day seasons. ")
+        compte = f"{len(jeux)} games were played."
+    else:
+        intro = ("Every Snapline week was then a full season of American football: a regular season in which each of the "
+                 "24 franchises plays all the others once, two conference finals and the Grand Final. ")
+    parts.append(f'<p class="lead">{intro}{compte}</p>')
     if resume and resume.get("champion"):
         c, ru = resume["champion"], resume.get("runner_up")
         t = f"<p>The {_lien_equipe(c, teams)} won the Grand Final" + (f" against the {_lien_equipe(ru, teams)}" if ru else "") + ". "
@@ -604,8 +616,9 @@ def page_semaine(sem, jeux, total, teams, resume, origine, tete=""):
     for k in sorted(tours, reverse=True):
         parts.append(f"<section><h2>Round {k}</h2><ul>" + "".join(ligne_resultat(g, teams) for g in tours[k]) + "</ul></section>")
     return pf._page(f"Week {sem} results and game recaps · Snapline",
-                    f"Results and written recaps of every game of Week {sem} on Snapline: regular season, conference "
-                    "finals and the Grand Final of simulated American football.", f"/weeks/{sem}", "\n".join(parts), origine, tete)
+                    f"Results and written recaps of every game of Week {sem} on Snapline"
+                    + (f", week {saison.get('week')} of Season {saison['number']}" if saison and saison.get("number") is not None else "")
+                    + ": simulated American football played live by AI-coached teams.", f"/weeks/{sem}", "\n".join(parts), origine, tete)
 
 
 def page_index(semaines, derniers, teams, origine, tete=""):
@@ -617,7 +630,9 @@ def page_index(semaines, derniers, teams, origine, tete=""):
     if derniers:
         parts.append("<section><h2>Latest games</h2><ul>" + "".join(ligne_resultat(g, teams) for g in derniers) + "</ul></section>")
     li = "".join(f'<li><a href="/weeks/{s["index"]}">Week {s["index"]}</a>'
+                 + (f" · Season {s['season']}, week {s.get('season_week')}" if s.get("season") is not None else "")
                  + (f" · champion: {e(teams.get(s['champion'], {}).get('name', s['champion']))}" if s.get("champion") else
+                    f" · stopped early, {s['played']} games played" if s.get("cut") else
                     f" · {s['played']} of {s['total']} games played")
                  + "</li>" for s in semaines)
     parts.append(f"<section><h2>Weeks</h2><ul>{li}</ul></section>")

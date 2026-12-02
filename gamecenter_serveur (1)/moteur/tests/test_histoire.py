@@ -130,7 +130,7 @@ class TestHistoire(unittest.TestCase):
                          [("Al Arm", 63, "w1-r01"), ("Al Arm", 63, "w1-final")])
         self.assertEqual(r["game"]["players"]["lng"][0]["value"], 41)
         self.assertEqual(r["game"]["players"]["fg_lng"][0]["value"], 47)
-        self.assertEqual(r["game"]["teams"]["margin"][0], {"week": 1, "game": "w1-r01", "phase": "regular",
+        self.assertEqual(r["game"]["teams"]["margin"][0], {"week": 1, "label": "W1", "game": "w1-r01", "phase": "regular",
                                                            "team": "AAA", "opp": "BBB", "value": 18, "score": "18-0"})
         self.assertEqual(r["season"]["players"]["pyd"][0]["value"], 126)
         self.assertEqual([x["name"] for x in r["career"]["pyd"]], ["Al Arm", "Bo New"])
@@ -165,6 +165,51 @@ class TestDonneesReelles(unittest.TestCase):
         f = {x["team"]: x for x in h["franchises"]}
         for r in doc["standings"]:
             self.assertEqual((f[r["team"]]["w"], f[r["team"]]["l"], f[r["team"]]["t"]), (r["w"], r["l"], r["t"]), r["team"])
+
+
+class TestSaison28(unittest.TestCase):
+    """S-6b : les semaines d'une saison de 28 jours forment une seule saison ; une semaine coupée n'a pas de champion."""
+    def setUp(self):
+        def sem(index, k, matchs, terminee=True, **kw):
+            S = semaine(index, matchs, terminee=terminee)
+            if k:
+                S["doc"]["season"] = {"number": 1, "week": k, "start": "2026-12-04"}
+            S.update(kw)
+            return S
+        f = lambda gid, sc: feed(gid, PLAYS[:3], sc)
+        self.h = H.histoire([
+            sem(10, None, [({"id": "w10-r01", "phase": "regular"}, f("w10-r01", {"home": 7, "away": 3}))],
+                terminee=False, coupee=True),
+            sem(11, 1, [({"id": "s1-a", "phase": "regular"}, f("s1-a", {"home": 7, "away": 3}))]),
+            sem(12, 2, [({"id": "s1-b", "phase": "regular"}, f("s1-b", {"home": 3, "away": 7}))]),
+            sem(13, 3, [({"id": "s1-c", "phase": "regular"}, f("s1-c", {"home": 10, "away": 3}))]),
+            sem(14, 4, [({"id": "s1-qf", "phase": "quarterfinal", "home": "AAA", "away": "BBB"}, f("s1-qf", {"home": 7, "away": 3})),
+                        ({"id": "s1-sf", "phase": "semifinal", "home": "AAA", "away": "BBB"}, f("s1-sf", {"home": 7, "away": 3})),
+                        ({"id": "s1-gf", "phase": "ai_bowl", "home": "AAA", "away": "BBB"}, f("s1-gf", {"home": 3, "away": 7}))])])
+
+    def test_une_saison(self):
+        w10, s1 = self.h["seasons"]
+        self.assertEqual((w10["label"], w10["cut"], w10["complete"], w10["champion"]), ("W10", True, False, None))
+        self.assertEqual(w10["games_total"], 1)
+        self.assertEqual((s1["label"], s1["season"], s1["weeks"], s1["week"]), ("S1", 1, [11, 12, 13, 14], 11))
+        self.assertEqual((s1["complete"], s1["champion"], s1["runner_up"]), (True, "BBB", "AAA"))   # vainqueur de la finale
+        self.assertEqual(s1["best_record"], {"team": "AAA", "w": 2, "l": 1, "t": 0})
+        self.assertEqual(s1["games"], 6)
+
+    def test_franchises_et_carrieres(self):
+        f = {x["team"]: x for x in self.h["franchises"]}
+        self.assertEqual((f["AAA"]["seasons"], f["AAA"]["playoffs"], f["AAA"]["finals"]), (2, 1, 1))   # une fois par saison
+        self.assertEqual((f["BBB"]["titles"], f["BBB"]["title_weeks"], f["BBB"]["title_labels"]), (1, [11], ["S1"]))
+        al = [c for c in self.h["careers"].values() if c["name"] == "Al Arm"][0]
+        self.assertEqual([(x["label"], x["games"]) for x in al["seasons"]], [("W10", 1), ("S1", 6)])
+        rec = self.h["records"]["game"]["teams"]["pts"][0]
+        self.assertIn(rec["label"], ("W10", "S1 W1", "S1 W3"))
+
+    def test_saison_en_cours(self):
+        h = H.histoire([s for s in [semaine(11, [({"id": "s1-a", "phase": "regular"}, feed("s1-a", PLAYS[:3], {"home": 7, "away": 3}))], terminee=True)]
+                        if not s["doc"].update(season={"number": 1, "week": 1})])
+        s1 = h["seasons"][0]
+        self.assertEqual((s1["complete"], s1["champion"], s1["games_total"]), (False, None, H.MATCHS_SAISON28))
 
 
 if __name__ == "__main__":

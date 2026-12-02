@@ -172,8 +172,8 @@ semaine ; effet le vendredi suivant. Mais seulement 0 ou 1 retraite par semaine 
   à rien », Guillaume) — mercredi, secours le jeudi ; bandeau « One season, 28 days » sur Live (de la publication de la
   semaine 1 à sa fin) ; article « New season » dans News à l'ouverture de la semaine 1 de chaque saison ; textes du site
   (« a full season every 28 days »). `semaine.yml` garde son nom : la semaine reste l'unité de calcul (calcul B).
-  **Reste** : History par saison de 28 jours (S-6b — aujourd'hui une semaine = une saison dans History et les fiches
-  des franchises) ; S-7 (évolution jour par jour) en option.
+  **S-6b (fait, 02/12)** : History par saison de 28 jours (README section 145) ; la semaine 10 y est « arrêtée ».
+  **Reste** : S-7 (évolution jour par jour) en option.
 
 ## 7. Points à décider (Guillaume)
 
