@@ -112,6 +112,7 @@ class SemaineSansPlayoffs(unittest.TestCase):
             serveur._assign_opens()
 
 
+@unittest.skipUnless(serveur is not None and ts.SEMAINES, "serveur.py non importable ou pas de semaine")
 class DeuxSemainesDeSaison(unittest.TestCase):
     """Le match de 02:00 du jeudi soir (jour 7) se joue le vendredi : la semaine dure jusqu'à sa fin, la suivante ouvre
     30 min après lui (et pas le vendredi 00:00, ce qui l'aurait fait disparaître)."""
