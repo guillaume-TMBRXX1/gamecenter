@@ -1376,13 +1376,19 @@ def _bandeau_bouton(w, t):
     return "Watch a full game" if "final" in st else "See the next game" if "upcoming" in st else None
 
 
-def _s28_intro(w):
-    """S-6 : l'annonce du nouveau format sur Live, de la publication de la semaine 1 de la saison 1 jusqu'à la fin de cette
-    semaine : {"number", "start", "live" (la saison a commencé)} ou None. Avant le vendredi, la semaine affichée est encore
-    une semaine du lundi au dimanche ; la semaine 1 est déjà sur le serveur (calculée le mercredi)."""
+def _s28_intro(w, t=None):
+    """S-6 : l'annonce du nouveau format sur Live, de la publication de la semaine 1 de la saison 1 jusqu'à la fin de la
+    Grand Final de cette saison (semaine 4, jour 24) : {"number", "start", "live" (la saison a commencé), "week"} ou None. Avant le
+    vendredi, la semaine affichée est encore une semaine du lundi au dimanche ; la semaine 1 est déjà sur le serveur
+    (calculée le mercredi)."""
     s = w.season
     if s:
-        return {"number": 1, "start": s.get("start"), "live": True} if s.get("number") == 1 and s.get("week") == 1 else None
+        if s.get("number") != 1:
+            return None
+        fin = getattr(w, "final", None)
+        if fin is not None and w.status(fin, now_ms() if t is None else t) == "final":
+            return None                                  # la Grand Final est terminée : plus de bandeau
+        return {"number": 1, "start": s.get("start"), "live": True, "week": s.get("week")}
     nx = [x for x in load_weeks().values() if x.monday > w.monday and x.season and x.season.get("number") == 1
           and x.season.get("week") == 1]
     return {"number": 1, "start": nx[0].season.get("start"), "live": False} if nx else None
@@ -1434,7 +1440,7 @@ def _page_html():
         srv["mesure"] = True
     if not decisions_on():                           # la décision du coach IA sur le terrain (section 128) : GC_DECISIONS=off, rien
         srv["coach_off"] = True
-    intro = _s28_intro(w)
+    intro = _s28_intro(w, t)
     if intro:                                        # S-6 : le bandeau « One season, 28 days » (site, Live)
         srv["s28_intro"] = intro
         s_intro = _s28_intro_html(intro)

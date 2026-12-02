@@ -4139,7 +4139,7 @@ série du classement cumulé.
   créneaux du samedi et du dimanche, inutiles depuis la semaine du vendredi, sont retirés. L'issue d'alerte s'appelle
   « Semaine suivante : échec du calcul de la semaine » (`outils/ci/alerte_semaine.py`).
 - **Bandeau « One season, 28 days »** (Live, au-dessus de « Live now ») : de la publication de la semaine 1 de la saison
-  1 (le mercredi) jusqu'à la fin de cette semaine (`serveur._s28_intro`, `srv.s28_intro`). Texte et frise des 28 jours
+  1 (le mercredi) jusqu'à la fin de la Grand Final de la saison 1, le 27/12 (`serveur._s28_intro`, `srv.s28_intro`). Texte et frise des 28 jours
   (journées 1-17, repos, playoffs, hors-saison, avec les dates) écrits par le serveur dans le HTML : aucun décalage au
   démarrage. Avant le vendredi, il dit aussi que la semaine 10 s'arrête le jeudi soir (ni matchs du vendredi, ni
   demi-finales, ni finale). Pendant la semaine 1 : « Read how it works » ouvre l'article de News. Fermé : il ne revient

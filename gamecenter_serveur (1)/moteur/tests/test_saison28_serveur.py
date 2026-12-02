@@ -350,8 +350,11 @@ class NouvelleSaison(unittest.TestCase):
 class Bandeau(unittest.TestCase):
     """S-6 : le bandeau « One season, 28 days » sur Live."""
     class _W:
-        def __init__(self, monday, season):
-            self.monday, self.season = monday, season
+        def __init__(self, monday, season, final=None):
+            self.monday, self.season, self.final = monday, season, final
+
+        def status(self, g, t):
+            return "upcoming" if t < g["ko"] else "live" if t < g["end"] else "final"
 
     def test_quand(self):
         from unittest import mock
@@ -359,8 +362,14 @@ class Bandeau(unittest.TestCase):
         s1 = self._W(2, {"number": 1, "week": 1, "start": "2026-12-04"})
         with mock.patch.object(serveur, "load_weeks", return_value={"a": avant, "b": s1}):
             self.assertEqual(serveur._s28_intro(avant), {"number": 1, "start": "2026-12-04", "live": False})
-            self.assertEqual(serveur._s28_intro(s1), {"number": 1, "start": "2026-12-04", "live": True})
-            self.assertIsNone(serveur._s28_intro(self._W(3, {"number": 1, "week": 2, "start": "2026-12-04"})))
+            self.assertEqual(serveur._s28_intro(s1), {"number": 1, "start": "2026-12-04", "live": True, "week": 1})
+            s1w2 = {"number": 1, "week": 2, "start": "2026-12-04"}
+            self.assertEqual(serveur._s28_intro(self._W(3, s1w2), 0)["live"], True)    # toute la saison 1
+            gf = {"ko": 100, "end": 200}
+            s1w4 = self._W(5, dict(s1w2, week=4), gf)
+            self.assertIsNotNone(serveur._s28_intro(s1w4, 150))     # Grand Final en cours : encore là
+            self.assertIsNone(serveur._s28_intro(s1w4, 200))        # Grand Final terminée : plus rien
+            self.assertIsNone(serveur._s28_intro(self._W(6, {"number": 2, "week": 1, "start": "2027-01-01"}), 0))
         with mock.patch.object(serveur, "load_weeks", return_value={"a": avant}):
             self.assertIsNone(serveur._s28_intro(avant))           # pas de semaine 1 sur le serveur : rien
 

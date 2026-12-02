@@ -9965,8 +9965,8 @@ function s28Tick(t){
 }
 function welcomeSeen(){ lsSet('gc-welcome-v1',1); document.documentElement.classList.add('gc-seen'); }
 /* S-6 : l'annonce du nouveau format sur Live (texte et frise écrits par le serveur, SERVER.s28_intro), de la publication
-   de la semaine 1 à la fin de cette semaine. Fermée : elle ne revient plus (gc-s28-intro-v1, dans ce navigateur). Pendant la
-   semaine 1, un bouton ouvre l'article « New season » de News. */
+   de la semaine 1 à la fin de la Grand Final de la saison 1. Fermée : elle ne revient plus (gc-s28-intro-v1, dans ce navigateur). Pendant la
+   semaine 1 (l'article n'existe que cette semaine-là), un bouton ouvre l'article « New season » de News. */
 const S28_INTRO_KEY='gc-s28-intro-v1', S28_SEG=[['Matchdays 1–17',1,17,''],['Rest',18,20,'rest'],['Playoffs',21,24,'po'],['Off-season',25,28,'off']];
 const fmtDM=new Intl.DateTimeFormat('en-GB',{timeZone:'UTC',day:'numeric',month:'short'});
 function s28CalHTML(start){
@@ -9977,7 +9977,7 @@ function s28IntroInit(){
   const I=SERVER&&SERVER.s28_intro, el=document.getElementById('s28Intro'); if(!I||!el||el.hidden) return;
   document.getElementById('s28IntroClose').addEventListener('click',()=>{ lsSet(S28_INTRO_KEY,1); document.documentElement.classList.add('gc-s28-seen'); });
   const act=document.getElementById('s28IntroAct');
-  if(I.live&&NEWS_ON){ act.innerHTML='<button class="chip-btn" type="button" id="s28IntroRead">Read how it works</button>';
+  if(I.live&&I.week===1&&NEWS_ON){ act.innerHTML='<button class="chip-btn" type="button" id="s28IntroRead">Read how it works</button>';
     document.getElementById('s28IntroRead').addEventListener('click',async()=>{ setView('news'); await newsFetch(true);
       if(((NEWS.d&&NEWS.d.articles)||[]).some(a=>a.id==='newseason-1')){ NEWS.open='newseason-1'; renderNews(nowMs(),true); } }); }
   else act.remove();
