@@ -13,7 +13,7 @@ let chromium; try{ ({chromium}=require('playwright')); }catch(e){ ({chromium}=re
 const {LOT,options,lireFeeds,ouvrir}=require('./commun');
 const {args,semaines}=options(process.argv);
 const DATA=args[0], PORT=args[1]||8104, EXE=process.env.CHROMIUM_PATH||undefined;
-const feeds=lireFeeds(DATA,semaines);
+const feeds=lireFeeds(DATA,semaines,250);   // au moins une semaine du lundi au dimanche : toutes les prises ont leur chance
 let fail=0; const check=(c,msg)=>{ console.log((c?'  ✓ ':'  ✗ ')+msg); if(!c) fail++; };
 (async()=>{
   const b=await chromium.launch({executablePath:EXE,args:['--autoplay-policy=no-user-gesture-required']});
