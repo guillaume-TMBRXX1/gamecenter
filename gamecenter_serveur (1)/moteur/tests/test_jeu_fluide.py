@@ -10,6 +10,8 @@ import sys
 import tempfile
 import unittest
 
+from moteur.tests import semaines as _semaines
+
 ICI = os.path.dirname(os.path.abspath(__file__))
 RACINE = os.path.normpath(os.path.join(ICI, "..", ".."))
 
@@ -29,7 +31,9 @@ class TestJeuFluide(unittest.TestCase):
         semaines = os.path.join(RACINE, "data", "weeks")
         for d in sorted(os.listdir(semaines)) if os.path.isdir(semaines) else []:
             dst = os.path.join(serveur.WEEKS_DIR, d)
-            if d.startswith("week_") and not os.path.exists(dst):
+            # semaines avec Grand Final seulement (moteur/tests/semaines.py) : un lien laissé ici vers une semaine de
+            # saison de 28 jours deviendrait la « dernière semaine » des autres tests du serveur
+            if d.startswith("week_") and not os.path.exists(dst) and _semaines.avec_finale(os.path.join(semaines, d)):
                 os.makedirs(serveur.WEEKS_DIR, exist_ok=True)
                 os.symlink(os.path.join(semaines, d), dst)
         serveur.load_weeks()
