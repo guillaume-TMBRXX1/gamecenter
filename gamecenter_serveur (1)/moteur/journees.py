@@ -27,13 +27,25 @@ jours 18-20 de pause avant les quarts : tout le monde repart frais). Le reste pa
 les notes jouées selon l'énergie (malus / bonus autour de REFERENCE 85), la rotation des DT, EDGE et RB (le remplaçant
 plus frais prend plus de snaps), le risque de blessure sous 70 d'énergie (blessures.facteur_fatigue).
 
-Python pur, déterministe (aucun hasard ici), aucun import du notebook.
+S-7c — LA FORME AU JOUR LE JOUR (GC_S7_FORME=on) : la forme de la semaine (bloc E, ± 3 points, tirée de la semaine
+jouée) reste ; après chaque journée, une FORME DU JOUR s'y ajoute pour les journées suivantes :
+  - tirée des performances des JOURS_FORME dernières journées (developpement.performances, en écarts-types dans son
+    groupe, sans le bilan de l'équipe) : FORME_JOUR_PERF points par écart-type × la participation, au plus
+    ± FORME_JOUR_MAX ;
+  - recentrée à zéro par groupe de la ligue (l'unité, comme l'anti-inflation du bloc E) : ce que gagne un joueur en
+    forme, un autre le perd, la ligue ne monte pas ;
+  - la moyenne d'une équipe reste à ± FORME_JOUR_EQUIPE (le garde-fou d'équipe du bloc E, l'équilibre 40-60 %) ;
+  - elle s'efface pendant les jours sans match (× FORME_JOUR_REPOS par jour : la pause avant les quarts).
+L'anti-inflation et la forme de la semaine restent hebdomadaires (inchangées).
+
+Python pur, déterministe (aucun hasard ici), aucun import du notebook (sauf developpement pour les groupes).
 """
 import os
 
+from moteur import developpement as _DEV
 from moteur import rotations as _RO
 
-VERSION = "journees-2"
+VERSION = "journees-3"
 
 JOURS_CHARGE = 3            # fenêtre de la charge récente (snaps des 3 derniers jours)
 ENERGIE_PLEINE = 100.0
@@ -45,6 +57,13 @@ SERIE_LIBRE = 4             # jours d'affilée sans usure de série
 PAR_JOUR_SERIE = 1.0        # points perdus par jour d'affilée au-delà
 SERIE_MAX = 6.0             # usure de série au plus (atteinte après 10 jours d'affilée)
 RESIDU_MAX = 22.0           # fatigue reportée au plus (énergie de départ ≥ 78)
+
+# S-7c : forme au jour le jour (calibrage : section 148 du README)
+JOURS_FORME = 3             # journées dont les performances font la forme du jour
+FORME_JOUR_PERF = 0.6       # points de forme par écart-type de performance
+FORME_JOUR_MAX = 1.0        # forme du jour au plus (en plus de la forme de la semaine, ± 3)
+FORME_JOUR_EQUIPE = 0.1     # moyenne de la forme du jour d'une équipe au plus (garde-fou d'équipe)
+FORME_JOUR_REPOS = 0.6      # part gardée par jour sans match
 
 
 def _on(nom):
@@ -62,8 +81,8 @@ def forme_on():
 
 
 def etat_vide(saison=None):
-    """État de départ d'une saison : aucun joueur, aucune journée jouée."""
-    return {"version": VERSION, "season": saison, "day": None, "players": {}}
+    """État de départ d'une saison : aucun joueur, aucune journée jouée, pas de forme du jour."""
+    return {"version": VERSION, "season": saison, "day": None, "players": {}, "form": {}, "form_day": None}
 
 
 def charger(doc, saison):
@@ -74,6 +93,9 @@ def charger(doc, saison):
         return etat_vide(saison)
     out = etat_vide(saison)
     out["day"] = e.get("day")
+    if isinstance(e.get("form"), dict):                  # S-7c (absent des états journees-1 / -2 : pas de forme)
+        out["form"] = {str(k): float(v) for k, v in e["form"].items() if isinstance(v, (int, float))}
+        out["form_day"] = e.get("form_day")
     for pid, x in e["players"].items():
         if isinstance(x, dict):
             out["players"][pid] = {"team": x.get("team"), "last_day": x.get("last_day"),
@@ -154,13 +176,77 @@ def energie_depart(etat, pid, jour):
 
 
 def forme_du_jour(etat, pid, jour):
-    """Ajustement de forme (points sur ses notes) pour la journée `jour`. S-7a : toujours nul (S-7c le calculera)."""
-    return 0.0
+    """Ajustement de forme (points sur toutes ses notes, en plus de la forme de la semaine) pour la journée `jour` :
+    nul sauf avec la forme au jour le jour (S-7c, GC_S7_FORME=on). S'efface pendant les jours sans match."""
+    if not forme_on():
+        return 0.0
+    f = (etat.get("form") or {}).get(pid, 0.0)
+    d = etat.get("form_day")
+    if not f or d is None:
+        return 0.0
+    return round(f * FORME_JOUR_REPOS ** max(0, jour - 1 - d), 3)
+
+
+def formes_du_jour(etat, jour):
+    """{id: forme du jour non nulle} pour la journée `jour` (S-7c) : ce que le notebook ajoute aux notes."""
+    if not forme_on():
+        return {}
+    out = {}
+    for pid in etat.get("form") or {}:
+        f = forme_du_jour(etat, pid, jour)
+        if f:
+            out[pid] = f
+    return out
+
+
+def _recentrer(f, cles):
+    """Moyenne nulle par groupe, bornée à ± FORME_JOUR_MAX (plusieurs passes, comme developpement._recentrer_forme)."""
+    groupes = {}
+    for pid, g in cles.items():
+        groupes.setdefault(g, []).append(pid)
+    for ids in groupes.values():
+        for _ in range(6):
+            m = sum(f[p] for p in ids) / len(ids)
+            if abs(m) < 1e-6:
+                break
+            for p in ids:
+                f[p] = max(-FORME_JOUR_MAX, min(FORME_JOUR_MAX, f[p] - m))
+
+
+def calculer_forme(etat, jour, perfs, joueurs):
+    """Après la journée `jour` : la forme du jour des journées suivantes (S-7c), rangée dans etat["form"].
+
+    perfs   : {id: (participation 0-1, performance en écarts-types)} des JOURS_FORME dernières journées
+              (developpement.performances, sans bilans) ;
+    joueurs : l'état du bloc E ({id: {"pos", "team", "banc"?}}) — groupes de la ligue et équipes."""
+    ids = [pid for pid in joueurs if pid in perfs]
+    f = {pid: max(-FORME_JOUR_MAX, min(FORME_JOUR_MAX, FORME_JOUR_PERF * perfs[pid][0] * perfs[pid][1])) for pid in ids}
+    groupes = {pid: _DEV.groupe_ligue(pid, joueurs[pid]) for pid in ids}
+    equipes = {}
+    for pid in ids:
+        equipes.setdefault(joueurs[pid].get("team"), []).append(pid)
+    for _ in range(4):                             # groupe de la ligue, puis garde-fou d'équipe, puis de nouveau
+        _recentrer(f, groupes)
+        hors = False
+        for js in equipes.values():
+            m = sum(f[p] for p in js) / len(js)
+            if abs(m) > FORME_JOUR_EQUIPE + 1e-9:
+                hors = True
+                d = m - (FORME_JOUR_EQUIPE if m > 0 else -FORME_JOUR_EQUIPE)
+                for p in js:
+                    f[p] = max(-FORME_JOUR_MAX, min(FORME_JOUR_MAX, f[p] - d))
+        if not hors:
+            break
+    etat["form"] = {pid: round(v, 2) for pid, v in sorted(f.items()) if round(v, 2)}
+    etat["form_day"] = jour
+    return etat["form"]
 
 
 def compact(etat):
     """L'état à écrire dans week.json (« day_state_next_week ») : valeurs arrondies, ordre stable."""
     return {"version": VERSION, "season": etat.get("season"), "day": etat.get("day"),
+            "form": {pid: round(v, 2) for pid, v in sorted((etat.get("form") or {}).items())},
+            "form_day": etat.get("form_day"),
             "players": {pid: {"team": x.get("team"), "last_day": x.get("last_day"), "snaps": x.get("snaps", 0),
                               "pct": x.get("pct", 0), "energy": round(float(x.get("energy", ENERGIE_PLEINE)), 1),
                               "streak": x.get("streak", 0), "load": list(x.get("load") or [])}
@@ -174,7 +260,7 @@ def resume(etat):
     return {"day": etat.get("day"), "players": len(P), "playing": len(act),
             "max_streak": max((x["streak"] for x in act), default=0),
             "avg_load": round(sum(sum(x["load"]) for x in act) / len(act), 1) if act else 0.0,
-            "fatigue": fatigue_on(), "form": forme_on()}
+            "fatigue": fatigue_on(), "form": forme_on(), "form_players": len(etat.get("form") or {})}
 
 
 def depart_journee(etat, jour):
