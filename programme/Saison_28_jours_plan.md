@@ -173,7 +173,29 @@ semaine ; effet le vendredi suivant. Mais seulement 0 ou 1 retraite par semaine 
   semaine 1 à sa fin) ; article « New season » dans News à l'ouverture de la semaine 1 de chaque saison ; textes du site
   (« a full season every 28 days »). `semaine.yml` garde son nom : la semaine reste l'unité de calcul (calcul B).
   **S-6b (fait, 02/12)** : History par saison de 28 jours (README section 145) ; la semaine 10 y est « arrêtée ».
-  **Reste** : S-7 (évolution jour par jour) en option.
+  **Reste** : S-7 (évolution jour par jour), découpé au § 7 quater.
+
+## 7 quater. S-7 : l'évolution jour par jour (décidé par Guillaume, 03/12/2026)
+
+Ce qui évoluait déjà pendant une semaine : un blessé « de semaines » ne rejoue pas les matchs suivants (décision du
+23/10), classement et futures après chaque journée. Ce qui restait figé : forme et notes, énergie (chaque match
+repartait de joueurs frais alors qu'une équipe joue 17 jours d'affilée), cotes.
+
+- **Cotes figées** pour la semaine (calculées le mercredi, paris ouverts dès la publication) : seul le jeu évolue au fil
+  des journées, comme pour les blessures aujourd'hui.
+- **Découpage** (une PR par étape, chacune derrière un interrupteur `GC_S7_*`, éteint jusqu'à l'activation ;
+  activation proposée au début de la saison 2, vendredi 01/01/2027, calcul du mercredi 30/12) :
+  - **S-7a** — la brique : l'état des joueurs d'une journée à l'autre (`moteur/journees.py`), branchée avant et après
+    chaque journée de `run_week28` et reportée d'une semaine à l'autre (`day_state_next_week`) ; sans nouvelle règle :
+    matchs identiques (contrôlé) ; durée de chaque journée mesurée (`day_state.seconds_per_day`).
+  - **S-7b** — la fatigue d'une journée à l'autre (`GC_S7_FATIGUE`) : énergie de départ selon la charge récente,
+    récupération chaque nuit, vrai repos aux jours 18-20 ; rotation et risque de blessure qui suivent ; calibrage
+    (équilibre 40-60 %, blessures comme aujourd'hui).
+  - **S-7c** — la forme au jour le jour (`GC_S7_FORME`) : petit ajustement après chaque journée ; l'anti-inflation reste
+    hebdomadaire.
+  - **S-7d** — cotes : rien (cotes figées).
+  - **S-7e** — le site : blessés par journée, flèches de forme, fraîcheur des titulaires, une ligne dans News.
+  - **S-7f** — contrôle d'une saison entière hors ligne (équilibre, blessures, séries, durée du calcul sur GitHub).
 
 ## 7. Points à décider (Guillaume)
 
