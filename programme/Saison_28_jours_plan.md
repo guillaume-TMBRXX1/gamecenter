@@ -190,7 +190,11 @@ repartait de joueurs frais alors qu'une équipe joue 17 jours d'affilée), cotes
     matchs identiques (contrôlé) ; durée de chaque journée mesurée (`day_state.seconds_per_day`).
   - **S-7b** — la fatigue d'une journée à l'autre (`GC_S7_FATIGUE`) : énergie de départ selon la charge récente,
     récupération chaque nuit, vrai repos aux jours 18-20 ; rotation et risque de blessure qui suivent ; calibrage
-    (équilibre 40-60 %, blessures comme aujourd'hui).
+    (équilibre 40-60 %, blessures comme aujourd'hui). **Fait (03/12/2026)** : énergie de départ = 100 − (effort des
+    3 derniers jours × coût du poste au-delà de 200, × 0,05) − (jours d'affilée au-delà de 4, 1 point par jour, au plus
+    6), au plus 22 en moins ; cotes calculées sans la fatigue. Semaine du 11/12 recalculée : blessures 0,37 par match
+    (0,36 sans), domicile 43 % (41 %), points 53,6 (52,0) ; au 7e jour, DT 85,5 en moyenne (plancher 78), EDGE 88,
+    OL 92-96, QB 98,5. README, section 147.
   - **S-7c** — la forme au jour le jour (`GC_S7_FORME`) : petit ajustement après chaque journée ; l'anti-inflation reste
     hebdomadaire.
   - **S-7d** — cotes : rien (cotes figées).

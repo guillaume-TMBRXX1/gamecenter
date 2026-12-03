@@ -4186,6 +4186,33 @@ série du classement cumulé.
   calculée avec et sans S-7a donne les mêmes matchs. Tests : `moteur/tests/test_journees.py`. Cotes : figées
   (décision du 03/12).
 
+### 147. Saison de 28 jours, S-7b : la fatigue d'une journée à l'autre (03/12/2026)
+
+- **La règle** (`moteur/journees.py`, `journees-2`, interrupteur `GC_S7_FATIGUE`, éteint par défaut) : un joueur
+  commence la journée avec une énergie de départ sous 100 :
+  `100 − min(22, 0,05 × max(0, effort − 200) + min(6, max(0, jours d'affilée − 4)))`, où l'effort est la somme des
+  snaps des 3 derniers jours × le coût du snap de son poste (`rotations.COUT` : QB 0,7 … DT 3,5). Les jours sans match
+  vident la fenêtre (pause des jours 18-20 : tout le monde repart frais pour les quarts). Le reste suit par le moteur
+  de 7.3, inchangé : notes selon l'énergie, rotation des DT / EDGE / RB, risque de blessure sous 70.
+- **Cotes** : figées (décision du 03/12) ; `_s7_sans_fatigue` calcule les cotes des playoffs sans la fatigue.
+  `week.json` › `day_state.start_energy` : par journée, `[jour, joueurs sous 100, moyenne, minimum]`.
+- **Calibrage** (semaine du 11/12/2026, 84 matchs, avec et sans la fatigue ; la semaine 1 n'avait pas d'état, la
+  fatigue démarre au 8e jour) :
+
+  | | sans | avec |
+  |---|---|---|
+  | blessures par match | 0,36 | 0,37 |
+  | victoires à domicile | 40,5 % | 42,9 % |
+  | points par match | 52,0 | 53,6 |
+  | p_home moyen des cotes | 0,486 | 0,486 |
+
+  Énergie de départ au 7e jour de la semaine : DT 85,5 (8 au plancher 78), EDGE 88,0, OL 92-96, RB 93,7, QB 98,5.
+  En fin de saison régulière (10 jours d'affilée et plus), l'usure de série ajoute jusqu'à 6 points : à contrôler sur
+  une saison entière (S-7f) avant l'activation proposée au 01/01/2027.
+- **Contrôles** : la cellule 14.3 vérifie, interrupteur allumé le temps du contrôle, qu'un DT chargé démarre sous 100,
+  qu'un QB reste à 100 et que les cotes ne voient pas la fatigue. Tests : `moteur/tests/test_journees.py` (classe
+  `Fatigue`).
+
 ### Annexe — `.github/workflows/semaine.yml`
 
 ```yaml
