@@ -4172,6 +4172,20 @@ série du classement cumulé.
 - Tests : `test_histoire.TestSaison28`, `test_saison28_serveur.Coupure`.
 
 
+### 146. Saison de 28 jours, S-7a : l'état des joueurs d'une journée à l'autre (03/12/2026)
+
+- **La brique** (`moteur/journees.py`, `journees-1`) : après chaque journée d'une semaine de saison de 28 jours, l'usage
+  de chaque joueur est noté (équipe, snaps, part des snaps de son unité, énergie de fin de match, jours joués d'affilée,
+  charge des 3 dernières journées) ; avant chaque journée, `energie_depart` et `forme_du_jour` répondent — neutres en
+  S-7a (100 et 0). Interrupteurs éteints par défaut : `GC_S7_FATIGUE` (S-7b), `GC_S7_FORME` (S-7c).
+- **Branchement** : `run_week28` (notebook 14.3) appelle `_s7_avant_journee` / `_s7_apres_journee` autour de chaque
+  journée (saison régulière et playoffs) ; `moteur/rotations.py` lit `ENERGIE_DEPART` (None : 100 pour tous, le moteur
+  de 7.3 à l'identique). L'état passe à la semaine suivante de la même saison (`week.json` › `day_state_next_week`) ;
+  `day_state` résume (joueurs suivis, plus longue série, durée de chaque journée en secondes).
+- **Contrôles** : la cellule 14.3 vérifie qu'un match est identique avec la brique éteinte ; la semaine du 11/12/2026
+  calculée avec et sans S-7a donne les mêmes matchs. Tests : `moteur/tests/test_journees.py`. Cotes : figées
+  (décision du 03/12).
+
 ### Annexe — `.github/workflows/semaine.yml`
 
 ```yaml

@@ -22,6 +22,11 @@ import random
 VERSION = "rotations-1"
 FLUX = "rotations"
 
+# S-7a (03/12/2026) : énergie de départ d'un joueur au coup d'envoi, fonction (équipe, id) -> énergie, ou None : 100 pour
+# tous (le moteur de 7.3 à l'identique). Le notebook (14.3, run_week28) la pose avant chaque journée d'une saison de
+# 28 jours (moteur/journees.py) et la retire après.
+ENERGIE_DEPART = None
+
 VETERAN, JEUNE, SPECIALISTE = "veteran", "prospect", "specialist"
 PROFILS = (VETERAN, JEUNE, SPECIALISTE)
 
@@ -357,7 +362,9 @@ class Rotations:
         self.choc = set()                       # unités dont l'alignement change à cause d'une blessure
         self.retours = set()                    # unités où un blessé léger revient (changements : « return »)
         self.absents = set()                    # 7.4.2 : absents de la semaine (changement du 1er snap : « absence »)
-        self.energie = {j["id"]: 100.0 for j in joueurs}
+        dep = ENERGIE_DEPART
+        self.energie = {j["id"]: (100.0 if dep is None else max(0.0, min(100.0, float(dep(equipe, j["id"])))))
+                        for j in joueurs}
         self.snaps = {j["id"]: 0 for j in joueurs}
         self.n = {"off": 0, "def": 0}
         self.base = {c: {pl: self._titulaire(pl) for pl in PLACES[c]} for c in PLACES}
