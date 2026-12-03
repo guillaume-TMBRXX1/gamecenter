@@ -489,6 +489,12 @@ PIED = ('<footer><p class="pm">Play money · No real winnings · 18+</p><p>Snapl
 e = html.escape
 
 
+
+def _saison_nom(label):
+    """S-6b : « W9 » → « Week 9 » (semaine-saison) ; « S1 » → « Season 1 » (saison de 28 jours)."""
+    label = str(label)
+    return ("Season " + label[1:]) if label.startswith("S") else ("Week " + label[1:]) if label.startswith("W") else label
+
 def slug(nom):
     """« Cortex Foxes » → « cortex-foxes »."""
     return re.sub(r"[^a-z0-9]+", "-", (nom or "").lower()).strip("-")
@@ -643,14 +649,15 @@ def page_equipe(a, teams, league, histo, saisons, origine, tete="", recents=None
                      f'<th class="n">OVR</th></tr></thead><tbody>{rows}</tbody></table></section>')
     if histo and histo.get("seasons"):
         f = histo
-        tit = ", ".join(f"week {w}" for w in f.get("title_weeks") or [])
+        tit = ", ".join(_saison_nom(x) for x in (f.get("title_labels") or [f"W{w}" for w in f.get("title_weeks") or []]))
         lignes = [f"<li><b>Seasons played:</b> {f['seasons']}</li>",
                   f"<li><b>All-time record:</b> {_bilan(f)} (points for {f.get('pf', 0)}, against {f.get('pa', 0)})</li>",
                   f"<li><b>Playoff appearances:</b> {f.get('playoffs', 0)}</li>",
                   f"<li><b>Grand Final appearances:</b> {f.get('finals', 0)}</li>",
                   f"<li><b>Titles:</b> {f.get('titles', 0)}" + (f" ({e(tit)})" if tit else "") + "</li>"]
-        parts.append("<section><h2>Franchise history</h2><p>Every Snapline week is a full season. Totals over the "
-                     f"completed seasons only.</p><ul>{''.join(lignes)}</ul></section>")
+        parts.append("<section><h2>Franchise history</h2><p>Until December 2026, every Snapline week was a full season; "
+                     "since then a season lasts 28 days. Totals over the completed seasons only (regular-season record)."
+                     f"</p><ul>{''.join(lignes)}</ul></section>")
     if rivalite and rivalite.get("rivalry"):
         parts.append(_rivalite(a, teams, rivalite))
     if empreinte and empreinte.get("shape"):
@@ -662,7 +669,7 @@ def page_equipe(a, teams, league, histo, saisons, origine, tete="", recents=None
             adv = s["runner_up"] if s["champion"] == a else s["champion"]
             adv_n = teams.get(adv, {}).get("name", adv)
             res = "won" if s["champion"] == a else "lost"
-            li.append(f"<li>Week {s['week']}: {res} the Grand Final against the {e(adv_n)}</li>")
+            li.append(f"<li>{_saison_nom(s.get('label') or 'W' + str(s['week']))}: {res} the Grand Final against the {e(adv_n)}</li>")
         parts.append(f"<section><h2>Grand Finals</h2><ul>{''.join(li)}</ul></section>")
     if recents:                                      # derniers matchs terminés : liens vers les comptes rendus
         li = "".join(f'<li><a href="/games/{e(r["id"])}">{e(r["texte"])}</a></li>' for r in recents)
