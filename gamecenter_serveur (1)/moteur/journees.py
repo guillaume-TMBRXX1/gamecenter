@@ -17,14 +17,34 @@ S-7a pose la BRIQUE COMMUNE, sans nouvelle règle :
 Interrupteurs (S-7b et S-7c, éteints par défaut) : GC_S7_FATIGUE (fatigue d'une journée à l'autre), GC_S7_FORME (forme
 au jour le jour). Les cotes restent celles du mercredi (décision du 03/12).
 
+S-7b — LA FATIGUE D'UNE JOURNÉE À L'AUTRE (GC_S7_FATIGUE=on) : une équipe joue tous les jours pendant 17 jours. Un
+joueur commence la journée avec une énergie de départ sous 100 selon :
+  - l'EFFORT des JOURS_CHARGE derniers jours : snaps × coût du snap de son poste (rotations.COUT : un DT s'use cinq
+    fois plus qu'un QB), au-delà de EFFORT_LIBRE (ce que les nuits effacent) ;
+  - les JOURS D'AFFILÉE au-delà de SERIE_LIBRE (l'usure de la série, au plus SERIE_MAX) ;
+le tout borné à RESIDU_MAX. Les jours sans match comptent comme repos : la fenêtre des 3 derniers jours se vide (les
+jours 18-20 de pause avant les quarts : tout le monde repart frais). Le reste passe par le moteur de 7.3, inchangé :
+les notes jouées selon l'énergie (malus / bonus autour de REFERENCE 85), la rotation des DT, EDGE et RB (le remplaçant
+plus frais prend plus de snaps), le risque de blessure sous 70 d'énergie (blessures.facteur_fatigue).
+
 Python pur, déterministe (aucun hasard ici), aucun import du notebook.
 """
 import os
 
-VERSION = "journees-1"
+from moteur import rotations as _RO
 
-JOURS_CHARGE = 3            # fenêtre de la charge récente (snaps des 3 dernières journées jouées)
+VERSION = "journees-2"
+
+JOURS_CHARGE = 3            # fenêtre de la charge récente (snaps des 3 derniers jours)
 ENERGIE_PLEINE = 100.0
+
+# S-7b : fatigue d'une journée à l'autre (calibrage : section 147 du README)
+EFFORT_LIBRE = 200.0        # effort des 3 derniers jours effacé par les nuits (≈ 3 matchs d'un QB, 2 d'un OL)
+PENTE_EFFORT = 0.05         # points d'énergie perdus par point d'effort au-delà
+SERIE_LIBRE = 4             # jours d'affilée sans usure de série
+PAR_JOUR_SERIE = 1.0        # points perdus par jour d'affilée au-delà
+SERIE_MAX = 6.0             # usure de série au plus (atteinte après 10 jours d'affilée)
+RESIDU_MAX = 22.0           # fatigue reportée au plus (énergie de départ ≥ 78)
 
 
 def _on(nom):
@@ -97,9 +117,40 @@ def charge(etat, pid):
     return sum((etat["players"].get(pid) or {}).get("load") or [])
 
 
+def poste(pid):
+    """Le poste d'un id (« AEG_DT1 » → DT, « AEG_RT2 » → RT, joueur libre « AEG_FA1 » → None)."""
+    p = pid.split("_", 1)[-1].rstrip("0123456789")
+    return p if p in _RO.COUT else None
+
+
+def fenetre(etat, x, jour):
+    """Snaps des jours jour-JOURS_CHARGE … jour-1 : les dernières entrées de x["load"] (journées jouées jusqu'à
+    etat["day"]), moins celles sorties de la fenêtre pendant les jours sans match (pause, semaine d'avant)."""
+    d = etat.get("day")
+    if d is None or jour <= d:
+        return list(x.get("load") or [])
+    garder = JOURS_CHARGE - (jour - 1 - d)
+    return list(x.get("load") or [])[-garder:] if garder > 0 else []
+
+
+def fatigue_reportee(etat, pid, jour):
+    """Points d'énergie en moins au coup d'envoi de la journée `jour` (S-7b), 0 pour un joueur inconnu."""
+    x = etat["players"].get(pid)
+    if not x:
+        return 0.0
+    snaps = fenetre(etat, x, jour)
+    effort = sum(snaps) * _RO.COUT.get(poste(pid), 1.5)
+    serie = x.get("streak", 0) if (x.get("last_day") is not None and x["last_day"] == jour - 1) else 0
+    r = PENTE_EFFORT * max(0.0, effort - EFFORT_LIBRE) + min(SERIE_MAX, PAR_JOUR_SERIE * max(0, serie - SERIE_LIBRE))
+    return round(min(RESIDU_MAX, r), 2)
+
+
 def energie_depart(etat, pid, jour):
-    """Énergie d'un joueur au coup d'envoi de la journée `jour`. S-7a : toujours pleine (S-7b la calculera)."""
-    return ENERGIE_PLEINE
+    """Énergie d'un joueur au coup d'envoi de la journée `jour` : pleine, sauf avec la fatigue d'une journée à l'autre
+    (S-7b, GC_S7_FATIGUE=on)."""
+    if not fatigue_on():
+        return ENERGIE_PLEINE
+    return ENERGIE_PLEINE - fatigue_reportee(etat, pid, jour)
 
 
 def forme_du_jour(etat, pid, jour):
@@ -124,3 +175,15 @@ def resume(etat):
             "max_streak": max((x["streak"] for x in act), default=0),
             "avg_load": round(sum(sum(x["load"]) for x in act) / len(act), 1) if act else 0.0,
             "fatigue": fatigue_on(), "form": forme_on()}
+
+
+def depart_journee(etat, jour):
+    """Énergies de départ sous 100 de la journée `jour` (S-7b) : {id: énergie}, pour le journal et le site."""
+    if not fatigue_on():
+        return {}
+    out = {}
+    for pid in etat["players"]:
+        r = fatigue_reportee(etat, pid, jour)
+        if r > 0:
+            out[pid] = round(ENERGIE_PLEINE - r, 1)
+    return out
