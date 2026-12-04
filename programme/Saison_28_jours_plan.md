@@ -196,7 +196,11 @@ repartait de joueurs frais alors qu'une équipe joue 17 jours d'affilée), cotes
     (0,36 sans), domicile 43 % (41 %), points 53,6 (52,0) ; au 7e jour, DT 85,5 en moyenne (plancher 78), EDGE 88,
     OL 92-96, QB 98,5. README, section 147.
   - **S-7c** — la forme au jour le jour (`GC_S7_FORME`) : petit ajustement après chaque journée ; l'anti-inflation reste
-    hebdomadaire.
+    hebdomadaire. **Fait (04/12/2026)** : forme du jour = 0,6 point par écart-type de performance des 3 dernières
+    journées × la participation, ± 1 au plus, en plus de la forme de la semaine ; recentrée à zéro par groupe de la
+    ligue, moyenne d'une équipe à ± 0,1, × 0,6 par jour sans match ; cotes calculées sans elle. Semaine du 11/12
+    recalculée : cotes identiques, points 52,2 (52,0), blessures 0,37 (0,36) ; au 14e jour, 852 joueurs avec une forme
+    du jour, 248 à ± 0,5 ou plus. README, section 148.
   - **S-7d** — cotes : rien (cotes figées).
   - **S-7e** — le site : blessés par journée, flèches de forme, fraîcheur des titulaires, une ligne dans News.
   - **S-7f** — contrôle d'une saison entière hors ligne (équilibre, blessures, séries, durée du calcul sur GitHub).

@@ -126,6 +126,55 @@ class Fatigue(unittest.TestCase):
             self.assertEqual(JN.depart_journee(e, 4), {})
 
 
+class Forme(unittest.TestCase):
+    """S-7c : la forme au jour le jour (GC_S7_FORME=on)."""
+    J = {f"T{t}_WR{k}": {"pos": "WR", "team": f"T{t}"} for t in (1, 2) for k in (1, 2, 3)}
+
+    def setUp(self):
+        p = mock.patch.dict(os.environ, {"GC_S7_FORME": "on"})
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_recentree_et_bornee(self):
+        e = JN.etat_vide(1)
+        perfs = {"T1_WR1": (1.0, 1.5), "T1_WR2": (1.0, 0.5), "T1_WR3": (1.0, -1.5),
+                 "T2_WR1": (1.0, 0.0), "T2_WR2": (0.2, 1.5), "T2_WR3": (1.0, -0.5)}
+        f = JN.calculer_forme(e, 5, perfs, self.J)
+        self.assertAlmostEqual(sum(f.values()), 0.0, places=1)            # le groupe (WR) : moyenne nulle
+        self.assertTrue(all(abs(v) <= JN.FORME_JOUR_MAX for v in f.values()))
+        self.assertGreater(f["T1_WR1"], f["T1_WR2"])
+        self.assertGreater(f["T1_WR2"], f["T1_WR3"])
+        for t in ("T1", "T2"):                                              # garde-fou d'équipe
+            m = sum(v for k, v in f.items() if k.startswith(t)) / 3
+            self.assertLessEqual(abs(m), JN.FORME_JOUR_EQUIPE + 0.01)
+        self.assertEqual(e["form_day"], 5)
+
+    def test_equipe_en_feu(self):
+        perfs = {k: ((1.0, 1.5) if k.startswith("T1") else (1.0, -1.5)) for k in self.J}
+        f = JN.calculer_forme(JN.etat_vide(1), 3, perfs, self.J)
+        self.assertAlmostEqual(sum(v for k, v in f.items() if k.startswith("T1")) / 3, JN.FORME_JOUR_EQUIPE, places=2)
+
+    def test_jour_suivant_et_repos(self):
+        e = JN.etat_vide(1)
+        JN.calculer_forme(e, 17, {"T1_WR1": (1.0, 1.5), "T1_WR2": (1.0, -1.5)}, self.J)
+        v = e["form"]["T1_WR1"]
+        self.assertEqual(JN.forme_du_jour(e, "T1_WR1", 18), v)
+        self.assertAlmostEqual(JN.forme_du_jour(e, "T1_WR1", 21), round(v * JN.FORME_JOUR_REPOS ** 3, 3))
+        self.assertEqual(JN.forme_du_jour(e, "INCONNU", 18), 0.0)
+        self.assertEqual(set(JN.formes_du_jour(e, 18)), {"T1_WR1", "T1_WR2"})
+
+    def test_aller_retour_et_eteint(self):
+        e = JN.etat_vide(1)
+        JN.enregistrer_journee(e, 4, {"T1_WR1": u("T1", 50)})
+        JN.calculer_forme(e, 4, {"T1_WR1": (1.0, 1.0), "T1_WR2": (1.0, -1.0)}, self.J)
+        r = JN.charger({"day_state_next_week": json.loads(json.dumps(JN.compact(e)))}, 1)
+        self.assertEqual((r["form"], r["form_day"]), (e["form"], 4))
+        self.assertEqual(JN.charger({"day_state_next_week": {"season": 1, "players": {}}}, 1)["form"], {})  # journees-2
+        with mock.patch.dict(os.environ, {"GC_S7_FORME": "off"}):
+            self.assertEqual(JN.forme_du_jour(r, "T1_WR1", 5), 0.0)
+            self.assertEqual(JN.formes_du_jour(r, 5), {})
+
+
 class Rotations(unittest.TestCase):
     J = [{"id": "AAA_QB1", "pos": "QB"}, {"id": "AAA_RB1", "pos": "RB"}]
 
@@ -151,6 +200,8 @@ class Notebook(unittest.TestCase):
         self.assertIn("_JN.charger(prev if meme else None, numero)", src)
         self.assertIn("RO.ENERGIE_DEPART = None", src)
         self.assertIn("_s7_sans_fatigue(lambda: engine_pregame_odds(", src)     # S-7b : cotes sans la fatigue
+        self.assertIn("_s7_poser_forme(_JN.formes_du_jour(etat, jour))", src)   # S-7c : forme du jour avant
+        self.assertIn("_JN.calculer_forme(etat, jour, DEV.performances(", src)  # S-7c : et après chaque journée
 
 
 if __name__ == "__main__":
