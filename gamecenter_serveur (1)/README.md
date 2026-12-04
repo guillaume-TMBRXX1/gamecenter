@@ -4213,6 +4213,33 @@ série du classement cumulé.
   qu'un QB reste à 100 et que les cotes ne voient pas la fatigue. Tests : `moteur/tests/test_journees.py` (classe
   `Fatigue`).
 
+### 148. Saison de 28 jours, S-7c : la forme au jour le jour (04/12/2026)
+
+- **La règle** (`moteur/journees.py`, `journees-3`, interrupteur `GC_S7_FORME`, éteint par défaut) : la forme de la
+  semaine (bloc E, ± 3 points) reste ; après chaque journée, une **forme du jour** s'y ajoute pour les journées
+  suivantes : `0,6 × participation × performance` (en écarts-types dans son groupe, `developpement.performances` sur
+  les 3 dernières journées, sans le bilan de l'équipe), bornée à ± 1 ; recentrée à zéro par groupe de la ligue (ce
+  que gagne un joueur en forme, un autre le perd) ; moyenne d'une équipe à ± 0,1 (garde-fou de l'équilibre) ;
+  × 0,6 par jour sans match (la pause avant les quarts l'efface presque). L'anti-inflation reste hebdomadaire.
+- **Branchement** (notebook 14.3) : `_s7_poser_forme` met les notes du jour dans les rosters (notes d'unité
+  recalculées, absents de la semaine toujours remplacés) avant chaque journée, et remet exactement celles de la semaine
+  après ; `_s7_sans_fatigue` calcule les cotes des playoffs sans la forme du jour (cotes figées). L'état passe à la
+  semaine suivante (`day_state_next_week` › `form`, `form_day`) ; `day_state.form_players` compte les joueurs concernés.
+- **Calibrage** (semaine du 11/12/2026, 84 matchs, avec et sans la forme du jour) :
+
+  | | sans | avec |
+  |---|---|---|
+  | blessures par match | 0,36 | 0,37 |
+  | victoires à domicile | 40,5 % | 47,6 % |
+  | points par match | 52,0 | 52,2 |
+  | p_home moyen des cotes | 0,486 | 0,486 |
+
+  Au 14e jour : 852 joueurs avec une forme du jour (moyenne 0,001), 248 à ± 0,5 ou plus ; les moyennes d'équipe
+  touchent la borne de ± 0,1. Les victoires à domicile bougent dans le bruit d'une semaine (les cotes, elles, donnent
+  48,6 %) : la forme du jour n'a aucun lien avec le terrain. Durée d'une journée inchangée (≈ 4 s).
+- **Contrôles** : la cellule 14.3 vérifie que la forme du jour change les notes jouées, que les cotes ne la voient pas
+  et que les notes de la semaine reviennent exactement. Tests : `moteur/tests/test_journees.py` (classe `Forme`).
+
 ### Annexe — `.github/workflows/semaine.yml`
 
 ```yaml
