@@ -203,6 +203,9 @@ repartait de joueurs frais alors qu'une équipe joue 17 jours d'affilée), cotes
     du jour, 248 à ± 0,5 ou plus. README, section 148.
   - **S-7d** — cotes : rien (cotes figées).
   - **S-7e** — le site : blessés par journée, flèches de forme, fraîcheur des titulaires, une ligne dans News.
+    **Fait (05/12/2026)** : `day_state.days` (énergie de départ, forme du jour) révélé au premier coup d'envoi de chaque
+    journée ; page d'équipe « Freshness & form », fiche joueur « Today », article « Freshness watch », blessés de la
+    semaine par journée. Captures validées le 05/12. README, section 149.
   - **S-7f** — contrôle d'une saison entière hors ligne (équilibre, blessures, séries, durée du calcul sur GitHub).
 
 ## 7. Points à décider (Guillaume)

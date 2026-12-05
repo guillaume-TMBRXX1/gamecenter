@@ -585,3 +585,75 @@ def nouvelle_saison(doc, at, week):
     return _article(f"newseason-{n}", "newseason", at, week, kicker="New format" if n == 1 else "Season preview",
                     title=titre, dek=dek, body=corps, teams=tms, impact=8,
                     visual={"type": "calendar", "start": debut, "number": n})
+
+
+# ------------------------------------------------------------------ S-7e : la fraîcheur au coup d'envoi d'une journée
+FRAIS_SEUIL = 85            # « usé » : un titulaire qui commence la journée sous ce niveau d'énergie
+FORME_SEUIL = 0.3           # flèche de forme : au moins ± 0,3 point de forme du jour
+
+
+def _titulaires(teams):
+    """{id: (nom, poste, équipe)} des titulaires (depth 1) de la semaine."""
+    out = {}
+    for a, T in (teams or {}).items():
+        for r in T.get("roster") or []:
+            if r.get("depth", 1) == 1 and r.get("status") != "out":
+                out[r["id"]] = (r.get("name", r["id"]), r.get("pos", ""), a)
+    return out
+
+
+def fraicheur(doc, jour, week):
+    """L'article « Freshness watch » au coup d'envoi d'une journée (S-7e), ou None. jour : {day, ko, energy, form}
+    (week.json › day_state.days, révélé par le serveur à son premier coup d'envoi) : les titulaires les plus usés
+    (S-7b), les équipes qui commencent la journée le plus fatiguées, les joueurs en forme et hors de forme (S-7c)."""
+    E, F = jour.get("energy") or {}, jour.get("form") or {}
+    if not E and not F:
+        return None
+    teams, tit = doc.get("teams") or {}, _titulaires(doc.get("teams"))
+    s = doc.get("season") or {}
+    d = jour.get("day")
+    ph = (s.get("phases") or {}).get(str(d), "regular")
+    nom_j = f"Matchday {d}" if ph == "regular" else {"quarterfinal": "Quarter-final day", "semifinal": "Semi-final day",
+                                                     "ai_bowl": "Grand Final day"}.get(ph, f"Day {d}")
+    joue = {t for g in doc.get("schedule") or [] if g.get("journee") == d for t in (g.get("home"), g.get("away"))}
+    tE = sorted(((v, pid) for pid, v in E.items() if pid in tit and tit[pid][2] in joue))
+    uses = [x for x in tE if x[0] < FRAIS_SEUIL]
+    corps, tms, lignes = [], set(), []
+    if tE:
+        corps.append("Most worn starters at kickoff: " + "; ".join(
+            f"{tit[p][0]} ({tit[p][1]}, {_nom(teams, tit[p][2])}) at {v:.0f}" for v, p in tE[:5]) + ".")
+        tms |= {tit[p][2] for _v, p in tE[:5]}
+        lignes += [{"id": p, "name": tit[p][0], "pos": tit[p][1], "team": tit[p][2], "energy": v} for v, p in tE[:4]]
+        moy = {}
+        for a in joue:
+            vs = [E.get(p, 100.0) for p, x in tit.items() if x[2] == a]
+            if vs:
+                moy[a] = sum(vs) / len(vs)
+        bas = sorted(moy.items(), key=lambda x: x[1])[:3]
+        if bas and bas[0][1] < 99.5:
+            corps.append("Tiredest lineups: " + ", ".join(f"{_nom(teams, a)} ({v:.1f} on average)" for a, v in bas) + ".")
+    hot = sorted(((v, p) for p, v in F.items() if p in tit and tit[p][2] in joue and v >= FORME_SEUIL), reverse=True)[:3]
+    cold = sorted((v, p) for p, v in F.items() if p in tit and tit[p][2] in joue and v <= -FORME_SEUIL)[:3]
+    if hot:
+        corps.append("In form: " + "; ".join(f"{tit[p][0]} ({tit[p][1]}, {_nom(teams, tit[p][2])}) +{v:.1f}" for v, p in hot)
+                     + ".")
+    if cold:
+        corps.append("Off the boil: " + "; ".join(f"{tit[p][0]} ({tit[p][1]}, {_nom(teams, tit[p][2])}) {v:.1f}"
+                                                  for v, p in cold) + ".")
+    tms |= {tit[p][2] for _v, p in hot + cold}
+    if not corps:
+        return None
+    if E:
+        corps.append("Energy at kickoff carries the last three days of snaps (a defensive tackle wears out five times "
+                     "faster than a quarterback) and long runs of games in a row; rest days bring everyone back to 100.")
+    if F:
+        corps.append("Daily form moves a player's ratings by up to one point, from his last three games; the odds, "
+                     "set before the week, do not see it.")
+    titre = (f"{nom_j}: {len(uses)} starter{'s' if len(uses) != 1 else ''} below {FRAIS_SEUIL} at kickoff" if E
+             else f"{nom_j}: who is hot, who is not")
+    dek = (f"The most worn: {tit[tE[0][1]][0]} ({_nom(teams, tit[tE[0][1]][2])}) starts at {tE[0][0]:.0f}." if tE
+           else "Daily form of the starters, from their last three games.")
+    return _article(f"fresh-{s.get('number')}-{d}", "freshness", jour.get("ko") or 0, week, kicker="Freshness watch",
+                    title=titre, dek=dek, body=corps, teams=sorted(tms), impact=3,
+                    visual={"type": "freshness", "rows": lignes} if lignes else None)
+

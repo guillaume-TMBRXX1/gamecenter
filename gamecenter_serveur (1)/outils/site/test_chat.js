@@ -69,7 +69,11 @@ const ouvrirChat=async p=>{ await p.click('.rail-btn[data-chat]'); await p.waitF
     await ouvrirChat(g);
     check(await g.$eval('#chatPanel',e=>e.getAttribute('role')==='dialog'&&!e.inert),'panneau ouvert : un dialogue');
     check(await g.$eval('.rail-btn[data-chat]',e=>e.getAttribute('aria-expanded')==='true'),'bouton Chat : aria-expanded');
-    check((await textes(g)).includes('Welcome to the Snapline chat!'),'l’invité lit les messages');
+    // 05/12/2026 : la première lecture du salon peut attendre le calcul des News de la semaine en cours (serveur
+    // occupé plusieurs secondes quand beaucoup de matchs sont joués) : on attend le message, pas une pause fixe
+    const _t0=Date.now(), _vu=await attendre(g,()=>[...document.querySelectorAll('#chatLog .chat-msg:not([hidden]) .chat-b')].some(e=>e.textContent==='Welcome to the Snapline chat!'),null,30000);
+    console.log(`  (message de l’équipe affiché après ${Date.now()-_t0} ms)`);
+    check(_vu&&(await textes(g)).includes('Welcome to the Snapline chat!'),'l’invité lit les messages');
     check(await g.$eval('#chatLog .chat-msg .chat-adm',e=>e.textContent==='Snapline').catch(()=>false),'badge « Snapline » sur le message de l’équipe');
     check(/create a free account to chat/i.test(await g.textContent('#chatFoot')),'invité : invitation à créer un compte, pas de champ');
     check(await g.$eval('.rail-btn[data-chat] .chat-dot',e=>e.hidden),'point « nouveau » éteint une fois lu');

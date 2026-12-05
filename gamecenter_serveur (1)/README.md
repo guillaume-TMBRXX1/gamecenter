@@ -4240,6 +4240,20 @@ série du classement cumulé.
 - **Contrôles** : la cellule 14.3 vérifie que la forme du jour change les notes jouées, que les cotes ne la voient pas
   et que les notes de la semaine reviennent exactement. Tests : `moteur/tests/test_journees.py` (classe `Forme`).
 
+### 149. Saison de 28 jours, S-7e : la fraîcheur et la forme du jour sur le site (05/12/2026)
+
+- **Données** (notebook 14.3) : avec S-7b ou S-7c allumé, chaque journée laisse dans `week.json` › `day_state.days`
+  l'état du coup d'envoi : `{day, energy: {id: énergie de départ < 100}, form: {id: forme du jour}}` (≈ 0,5 Mo par
+  semaine). Rien tant que les deux interrupteurs sont éteints.
+- **Serveur** : `Week.jours_reveles(t)` ; `public_state` › `day_state` ne transmet une journée qu'à son premier coup
+  d'envoi (jamais avant) ; l'article « Freshness watch » (`actualites.fraicheur`) d'une journée : titulaires les plus
+  usés (sous 85), équipes les plus fatiguées, joueurs en forme et hors de forme (± 0,3).
+- **Site** : page d'équipe, tableau « Freshness & form » des titulaires (barre d'énergie verte ≥ 90, orange, rouge
+  < 80 ; flèche de forme ▲ / ▼) ; fiche joueur, section « Today · Matchday N » ; News, l'article dans le filtre
+  « Spreads & form » ; rapport de blessures, les blessés de la semaine classés par journée (« Hurt Matchday 12 (Tue) »).
+- **Contrôles** : `moteur/tests/test_s7e.py` (journée révélée au coup d'envoi, rien sans S-7, l'article, les branchements
+  du site) ; captures locales sur la semaine du 11/12 calculée avec la fatigue et la forme (journée 14), validées.
+
 ### Annexe — `.github/workflows/semaine.yml`
 
 ```yaml
