@@ -201,6 +201,19 @@ class Week:
         if self.season and self.last is not None:        # le match de 02:00 du jeudi soir se joue le vendredi :
             self.reset = max(self.reset, self.last["end"] + 60_000)   # la semaine dure jusqu'à sa fin
 
+    def jours_reveles(self, t):
+        """S-7e : l'état des joueurs au coup d'envoi de chaque journée déjà commencée (week.json › day_state.days :
+        énergie de départ sous 100, forme du jour), avec l'instant de son premier coup d'envoi ; [] sans S-7b / S-7c."""
+        days = (self.doc.get("day_state") or {}).get("days") or []
+        if not days:
+            return []
+        ko = {}
+        for g in self.sched:
+            j = g.get("journee")
+            if j is not None:
+                ko[j] = min(ko.get(j, g["ko"]), g["ko"])
+        return [dict(d, ko=ko[d["day"]]) for d in days if d.get("day") in ko and ko[d["day"]] <= t]
+
     def fini(self, t):
         """La semaine est-elle jouée à l'instant t ? Sa finale, ou son dernier match pour une semaine sans finale."""
         g = self.final or self.last
@@ -342,6 +355,11 @@ class Week:
                 return bool(g) and (self.status(g, t) == "final" or self.revealed_plays(g, t) > x.get("seq", 0))
             for k in ("in_week", "in_week_signings"):
                 out["injuries"][k] = [x for x in d["injuries"].get(k) or [] if joue(x)]
+        jr = self.jours_reveles(t)                  # S-7e : fraîcheur et forme du jour, journée par journée
+        if jr:
+            ds = d.get("day_state") or {}
+            out["day_state"] = {"fatigue": bool(ds.get("fatigue")), "form": bool(ds.get("form")),
+                                "days": [{k: x.get(k) for k in ("day", "ko", "energy", "form")} for x in jr]}
         if d.get("fans") and front_office_on():     # FO-4 : le choix des supporters de cette semaine (page Teams)
             f = d["fans"]
             out["fans"] = {"lever": f.get("lever"), "label": f.get("label"), "side": f.get("side"),
@@ -5234,7 +5252,8 @@ def _news_semaine(w, t):
     jeux = [g for g in w.sched if w.status(g, t) == "final" and w.teams_known(g, t)]
     fini = {g["id"] for g in jeux}
     bl = [x for x in ((w.doc.get("injuries") or {}).get("in_week") or []) if x.get("game") in fini]
-    cle = (w.folder, len(jeux), len(bl), rivalites_on(), bool(w.season and t >= w.open),
+    jr = w.jours_reveles(t)                          # S-7e : « Freshness watch », au coup d'envoi de chaque journée
+    cle = (w.folder, len(jeux), len(bl), len(jr), rivalites_on(), bool(w.season and t >= w.open),
            bool(w.season and _draft_cachee(w, t)))
     arts = _NEWS_CACHE.get(cle)
     if arts is None:
@@ -5249,6 +5268,9 @@ def _news_semaine(w, t):
             for x in (fo, ns):
                 if x:
                     arts = sorted(arts + [x], key=lambda a: (a["day"], a["impact"], a["at"]), reverse=True)
+        fr = [a for a in (_news.fraicheur(w.doc, x, w.doc["week"]["index"]) for x in jr) if a]
+        if fr:
+            arts = sorted(arts + fr, key=lambda a: (a["day"], a["impact"], a["at"]), reverse=True)
         if w.season and w.final is not None and w.status(w.final, t) == "final":   # S-5b : le bilan de la saison
             docs = [x.doc for x in _semaines_saison(w.season.get("number")) if x.monday <= w.monday]
             bs = _news.bilan_saison(docs, w.doc["teams"], w.final["end"], w.doc["week"]["index"])
