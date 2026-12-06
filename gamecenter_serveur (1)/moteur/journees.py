@@ -45,7 +45,7 @@ import os
 from moteur import developpement as _DEV
 from moteur import rotations as _RO
 
-VERSION = "journees-3"
+VERSION = "journees-4"
 
 JOURS_CHARGE = 3            # fenêtre de la charge récente (snaps des 3 derniers jours)
 ENERGIE_PLEINE = 100.0
@@ -113,6 +113,11 @@ def enregistrer_journee(etat, jour, usages):
     if etat.get("day") is not None and jour <= etat["day"]:
         raise ValueError(f"journée {jour} déjà passée (dernière : {etat['day']})")
     P = etat["players"]
+    d = etat.get("day")
+    vides = min(JOURS_CHARGE, jour - 1 - d) if d is not None else 0
+    if vides > 0:                                # S-7f : jours sans match (pause 18-20, playoffs) comptés à 0, pour
+        for x in P.values():                     # que x["load"] suive le calendrier et non les seules journées jouées
+            x["load"] = (x["load"] + [0] * vides)[-JOURS_CHARGE:]
     for pid, u in usages.items():
         snaps = int(u.get("snaps") or 0)
         x = P.get(pid) or {"team": u.get("team"), "last_day": None, "snaps": 0, "pct": 0, "energy": ENERGIE_PLEINE,
