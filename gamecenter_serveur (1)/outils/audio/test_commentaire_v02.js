@@ -71,7 +71,10 @@ let fail=0; const check=(c,msg)=>{ console.log((c?'  ✓ ':'  ✗ ')+msg); if(!c
     check(r.clips>0,'des prises enregistrées jouées en direct'); check(r.cache.bytes<=r.cache.budget,'cache décodé sous le budget mémoire');
     const pr=await p.evaluate(async()=>{ const M=window.__gc.audio.manager(), L=window.__gc.audio.log; L.length=0;
       M.say('low',1,null,{cues:[{cue:'RUN',tags:[]}],imp:.1,seq:1}); await new Promise(r=>setTimeout(r,30));
-      M.say('big',3,null,{cues:[{cue:'TOUCHDOWN',tags:[]}],imp:.9,seq:2}); await new Promise(r=>setTimeout(r,1500));
+      M.say('big',3,null,{cues:[{cue:'TOUCHDOWN',tags:[]}],imp:.9,seq:2}); await new Promise(r=>setTimeout(r,20));
+      /* 07/12/2026 : une ligne de priorité 1 pendant les 80 ms qui précèdent le TD (le match rejoué continue) ne doit
+         ni passer avant lui ni le recouvrir (CI de la PR #201 : « third_down » s'était glissé dans le trou) */
+      M.say('low2',1,null,{cues:[{cue:'THIRD_DOWN',tags:[]}],imp:.1,seq:3}); await new Promise(r=>setTimeout(r,1500));
       return L.filter(e=>e.kind==='clip'||e.kind==='clip-cut').map(e=>e.kind==='clip'?e.name+'@'+e.prio:'CUT'); });
     console.log('5. priorité', JSON.stringify(pr));
     check(/touchdown/.test(pr[pr.length-1])&&(pr.length===1||pr[pr.length-2]==='CUT'),'la priorité 3 coupe la prise en cours, puis le TD est dit');

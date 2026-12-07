@@ -4294,6 +4294,11 @@ série du classement cumulé.
   au jour 1, au 7e jour 92,6 (DT 86,3), comme la saison 1. Blessures de la semaine 1 de la saison 2 : 0,43 par match.
 - **Durée** (cellule 15.1 ici, avec S-7) : 18/12 1 660 s, 25/12 1 912 s, 01/01 1 494 s ; S-7 ajoute moins d'une
   seconde par journée. Avis : rien ne s'oppose à l'activation au début de la saison 2 (calcul du 30/12).
+- **CI de la PR** : deux tests navigateur rouges, sans lien avec S-7. `test_noms.js` dépendait du jour (aucune semaine
+  avec finale en cours à l'heure réelle : horloge fixée dans la semaine copiée). `test_commentaire_v02.js` a révélé
+  une vraie course dans `CommentaryManager` : pendant les 80 ms avant une ligne de priorité 3, une ligne de priorité
+  1 du match en cours pouvait passer et parler par-dessus ; l'antenne reste réservée pendant ce trou (le test
+  provoque maintenant la course à coup sûr).
 - **Tests** : `test_journees.Fatigue.test_playoffs_apres_la_pause`, `test_retraites.TestNomsPris`,
   `test_saison28_serveur.Generateur.test_limite_par_cellule`.
 
