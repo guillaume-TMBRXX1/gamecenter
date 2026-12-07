@@ -194,5 +194,29 @@ class TestDraftEte(unittest.TestCase):
         self.assertEqual(len(faibles), len(equipes))
 
 
+class TestNomsPris(unittest.TestCase):
+    """S-7f (07/12/2026) : une recrue ne reprend jamais le nom d'un joueur parti. Au hors-saison de la saison 1, une
+    recrue du banc avait repris le nom d'un titulaire retraité : le contrôle des rosters bloquait la saison 2."""
+    def etat(self):
+        return {"joueurs": {"A_QB1": {"name": "Nils Garrow", "team": "A"},
+                            "A_DT2": {"name": "Lazlo Pellegrini", "team": "A",
+                                      "recrue": {"semaine": 11, "remplace": "Anders Coventry"}},
+                            "B_QB2": {"name": "Elio Radcliffe", "team": "B"}}}
+
+    def test_partis_exclus_dans_la_ligue(self):
+        e = self.etat()
+        self.assertEqual(dv.noms_pris(e, "B", False), {"Elio Radcliffe"})
+        self.assertEqual(dv.noms_pris(e, "B", True),
+                         {"Nils Garrow", "Lazlo Pellegrini", "Anders Coventry", "Elio Radcliffe"})
+        self.assertIn("Hector Coventry", dv.noms_pris(e, "B", {"Hector Coventry"}))     # historique du notebook
+
+    def test_la_recrue_evite_le_nom_du_parti(self):
+        e = self.etat()
+        j = dict(e["joueurs"]["B_QB2"], pos="QB", base={"throw_power": 70.0}, banc="prospect")
+        noms = (["Anders"], ["Coventry", "Varga"])
+        r = dv.recrue(j, "B_QB2", 0, 14, noms, dv.noms_pris(e, "B", True))
+        self.assertEqual(r["name"], "Anders Varga")
+
+
 if __name__ == "__main__":
     unittest.main()

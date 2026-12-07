@@ -23,7 +23,10 @@ async function server(){
   const data=fs.mkdtempSync(path.join(os.tmpdir(),'gc-noms-'));
   process.on('exit',()=>{ try{ fs.rmSync(data,{recursive:true,force:true}); }catch(e){} });   /* la copie des données ne reste pas dans le dossier temporaire */
   for(const w of fs.readdirSync(WEEKS).filter(w=>w.startsWith('week_')&&require('./semaines').avecFinale(WEEKS,w))) fs.cpSync(path.join(WEEKS,w),path.join(data,'weeks',w),{recursive:true});
-  const p=spawn('python3',['-m','uvicorn','serveur:app','--port',String(PORT)],{cwd:ROOT,env:Object.assign({},process.env,{GC_DATA:data,GC_TEST_HOOK:'1'}),stdio:'ignore'});
+  /* horloge pendant le premier match de la dernière semaine copiée (07/12/2026 : à l'heure réelle, plus aucune semaine
+     avec finale n'est en cours depuis la saison de 28 jours, l'accueil n'a plus de tuiles et le test dépendait du jour) */
+  const last=fs.readdirSync(path.join(data,'weeks')).sort().pop(), ko=JSON.parse(fs.readFileSync(path.join(data,'weeks',last,'week.json'),'utf8')).schedule.map(g=>Date.parse(g.kickoff)).sort((a,b)=>a-b)[0];
+  const p=spawn('python3',['-m','uvicorn','serveur:app','--port',String(PORT)],{cwd:ROOT,env:Object.assign({},process.env,{GC_DATA:data,GC_TEST_HOOK:'1',GC_DEMO_AT:new Date(ko+30*60*1000).toISOString()}),stdio:'ignore'});
   for(let i=0;i<120;i++){ try{ const r=await fetch(`http://localhost:${PORT}/api/time`); if(r.ok) return p; }catch(e){} await new Promise(r=>setTimeout(r,250)); }
   p.kill(); throw new Error('le serveur ne démarre pas');
 }

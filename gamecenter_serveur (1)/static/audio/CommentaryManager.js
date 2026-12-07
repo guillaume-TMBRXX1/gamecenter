@@ -88,7 +88,11 @@ class CommentaryManager{
     const item={text,prio,clips};
     if(!clips&&!this.tts) return;
     if(this.busy()){
-      if(prio>=3){ this.queue=null; this.stopClips(); if(this.tts) try{ this.tts.cancel(); }catch(e){} setTimeout(()=>this.start(item),80); }
+      if(prio>=3){ this.queue=null; this.stopClips(); if(this.tts) try{ this.tts.cancel(); }catch(e){}
+        /* the air stays booked for the big call during the 80 ms gap: a lower line can't slip in and talk over it;
+           a later priority-3 line (new token) takes the slot instead */
+        const tok=this.token; this.cur={srcs:[],tok};
+        setTimeout(()=>{ if(this.token!==tok) return; this.cur=null; this.start(item); },80); }
       else if(prio>=2) this.queue=item;
       return;
     }

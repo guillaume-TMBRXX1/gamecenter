@@ -111,6 +111,22 @@ class Fatigue(unittest.TestCase):
         self.assertEqual(JN.fatigue_reportee(e, "VEC_DT1", 21), 0.0)       # quarts : frais
         self.assertEqual(JN.fenetre(e, e["players"]["VEC_DT1"], 20), [60])
 
+    def test_playoffs_apres_la_pause(self):
+        """S-7f : la charge suit le calendrier. Les jours 16-17 ne reviennent pas dans la fenêtre après la pause
+        (avant le correctif, un quart de finaliste du jour 22 partait fatigué par ses matchs des jours 16-17)."""
+        e = JN.etat_vide(1)
+        for d in range(1, 18):                                # saison régulière : les deux équipes jouent chaque jour
+            JN.enregistrer_journee(e, d, {"VEC_DT1": u("VEC", 70), "AXM_DT1": u("AXM", 70)})
+        JN.enregistrer_journee(e, 21, {"VEC_DT1": u("VEC", 70)})              # quart du jour 21 : VEC seulement
+        self.assertEqual(JN.fatigue_reportee(e, "AXM_DT1", 22), 0.0)          # AXM, quart du jour 22 : frais
+        self.assertEqual(JN.fenetre(e, e["players"]["AXM_DT1"], 22), [0, 0, 0])
+        self.assertEqual(JN.fenetre(e, e["players"]["VEC_DT1"], 22), [0, 0, 70])
+        JN.enregistrer_journee(e, 22, {"AXM_DT1": u("AXM", 70)})
+        self.assertEqual(JN.fenetre(e, e["players"]["VEC_DT1"], 23), [0, 70, 0])   # demi du jour 23 : jour 21 seul
+        self.assertEqual(JN.fatigue_reportee(e, "VEC_DT1", 23), round(0.05 * (70 * 3.5 - 200), 2))
+        JN.enregistrer_journee(e, 23, {"VEC_DT1": u("VEC", 70), "AXM_DT1": u("AXM", 70)})
+        self.assertEqual(JN.fenetre(e, e["players"]["AXM_DT1"], 24), [0, 70, 70])  # finale : jours 21-23
+
     def test_banc_frais(self):
         e = JN.etat_vide(1)
         for d in (1, 2, 3):

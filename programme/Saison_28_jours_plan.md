@@ -206,7 +206,12 @@ repartait de joueurs frais alors qu'une équipe joue 17 jours d'affilée), cotes
     **Fait (05/12/2026)** : `day_state.days` (énergie de départ, forme du jour) révélé au premier coup d'envoi de chaque
     journée ; page d'équipe « Freshness & form », fiche joueur « Today », article « Freshness watch », blessés de la
     semaine par journée. Captures validées le 05/12. README, section 149.
-  - **S-7f** — contrôle d'une saison entière hors ligne (équilibre, blessures, séries, durée du calcul sur GitHub).
+  - **S-7f** — contrôle d'une saison entière hors ligne (équilibre, blessures, séries, durée du calcul sur GitHub). **Fait (07/12/2026)** : fin de la saison 1 et semaine 1 de la saison 2 calculées sans et avec S-7. Trois
+    défauts corrigés : limite par cellule du calcul portée à 2 h (la semaine du 25/12 frôlait 60 min sur GitHub et
+    n'aurait pas été produite le 23/12), recrues sans nom déjà porté (la semaine du 01/01 s'arrêtait au contrôle des
+    rosters), fatigue qui suit le calendrier après la pause (quarts du jour 22). Avec S-7, jours 8-17 : blessures 0,47
+    (0,44 sans), points 53,4 (51,8), domicile 46 % (45 %), écart entre équipes un peu resserré ; au jour 17, DT 83,
+    plancher 78 tenu. Rien ne s'oppose à l'activation au 01/01/2027. README, section 150.
 
 ## 7. Points à décider (Guillaume)
 

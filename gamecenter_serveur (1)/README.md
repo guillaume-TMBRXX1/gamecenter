@@ -4207,8 +4207,8 @@ série du classement cumulé.
   | p_home moyen des cotes | 0,486 | 0,486 |
 
   Énergie de départ au 7e jour de la semaine : DT 85,5 (8 au plancher 78), EDGE 88,0, OL 92-96, RB 93,7, QB 98,5.
-  En fin de saison régulière (10 jours d'affilée et plus), l'usure de série ajoute jusqu'à 6 points : à contrôler sur
-  une saison entière (S-7f) avant l'activation proposée au 01/01/2027.
+  En fin de saison régulière (10 jours d'affilée et plus), l'usure de série ajoute jusqu'à 6 points : contrôlé sur
+  une saison entière (S-7f, section 150).
 - **Contrôles** : la cellule 14.3 vérifie, interrupteur allumé le temps du contrôle, qu'un DT chargé démarre sous 100,
   qu'un QB reste à 100 et que les cotes ne voient pas la fatigue. Tests : `moteur/tests/test_journees.py` (classe
   `Fatigue`).
@@ -4253,6 +4253,54 @@ série du classement cumulé.
   « Spreads & form » ; rapport de blessures, les blessés de la semaine classés par journée (« Hurt Matchday 12 (Tue) »).
 - **Contrôles** : `moteur/tests/test_s7e.py` (journée révélée au coup d'envoi, rien sans S-7, l'article, les branchements
   du site) ; captures locales sur la semaine du 11/12 calculée avec la fatigue et la forme (journée 14), validées.
+
+### 150. Saison de 28 jours, S-7f : une saison entière hors ligne (07/12/2026)
+
+- **Le contrôle** : la fin de la saison 1 (semaines du 11/12, 18/12 et 25/12) et la semaine 1 de la saison 2 (01/01)
+  calculées hors ligne deux fois, sans S-7 et avec la fatigue (S-7b) et la forme du jour (S-7c), à partir de la semaine
+  du 04/12 (identique : sans état, la fatigue démarre au 8e jour). Trois défauts trouvés et corrigés, dont deux qui
+  touchaient le site en ligne avec ou sans S-7.
+- **Corrigé 1 — la limite par cellule** (`generer_semaine.py`, 3600 → 7200 s) : la cellule 15.1 de la semaine du 25/12
+  (demi-finales, finale, hors-saison) prend 1 912 s ici ; sur les machines de GitHub (≈ 1,85 fois plus lentes : le calcul
+  de la semaine du 04/12 y a pris 60 min), ≈ 60 min, au ras de l'ancienne limite. Un échec du calcul n'est pas relancé :
+  la semaine du 25/12 (calcul du 23/12) n'aurait pas été produite. Les journées de playoffs coûtent cher (cotes au
+  moment du match : 110 à 250 s par journée, contre ≈ 4 s pour une journée de saison régulière), avec ou sans S-7.
+  La limite du job (150 min) reste le garde-fou.
+- **Corrigé 2 — les noms des recrues** (`developpement.noms_pris`, notebook `_bn_noms_portes()`) : au hors-saison, une
+  recrue du banc avait repris le nom d'un titulaire parti à la retraite ; au début de la semaine du 01/01/2027, le
+  contrôle des rosters (12.2 vicies quinquies) s'arrêtait sur « remplaçants au nom d'un titulaire » (saison 2 jamais
+  calculée, avec ou sans S-7). Une recrue ne prend plus jamais un nom déjà porté dans la ligue (joueurs remplacés et
+  historique complet des semaines exportées).
+- **Corrigé 3 — la fatigue après la pause** (`journees-4`) : la fenêtre de fatigue (3 jours) comptait les journées
+  jouées, pas le calendrier ; un quart de finaliste du jour 22 repartait fatigué par ses matchs des jours 16-17
+  (426 joueurs sous 100, plancher 78). Les jours sans match comptent maintenant à 0 : au jour 22, 2 joueurs sous 100
+  (97) ; finale, minimum 90.
+- **Équilibre** (jours 8 à 17 de la saison 1, 120 matchs, sans S-7 → avec) :
+
+  | | sans | avec |
+  |---|---|---|
+  | blessures par match | 0,44 | 0,47 |
+  | points par match | 51,8 | 53,4 |
+  | victoires à domicile | 45 % | 46 % |
+  | favori des cotes qui gagne | 70 % | 64 % |
+  | écart-type des % de victoires (jour 17) | 0,179 | 0,165 |
+  | plus longues séries (victoires / défaites) | 7 / 12 | 7 / 8 |
+
+  Qualifiés : 7 sur 8 en commun (SPK sans, TDL avec). Les blessures montent en fin de saison régulière dans les deux
+  calculs (0,48 et 0,50 aux jours 13-17) : pas un effet de la fatigue. Le favori gagne un peu moins souvent (cotes
+  figées, sans la fatigue) : dans le bruit sur 120 matchs. Playoffs : 7 matchs, rien à en conclure.
+- **Usure** : au jour 17, énergie de départ des titulaires 89,8 en moyenne, 89 sous 85, plancher 78 ; DT 83,3,
+  EDGE 84,8, QB 95,2. Après la pause, tout le monde repart à 100 (forme du jour 0,07 en moyenne). Saison 2 : état vide
+  au jour 1, au 7e jour 92,6 (DT 86,3), comme la saison 1. Blessures de la semaine 1 de la saison 2 : 0,43 par match.
+- **Durée** (cellule 15.1 ici, avec S-7) : 18/12 1 660 s, 25/12 1 912 s, 01/01 1 494 s ; S-7 ajoute moins d'une
+  seconde par journée. Avis : rien ne s'oppose à l'activation au début de la saison 2 (calcul du 30/12).
+- **CI de la PR** : deux tests navigateur rouges, sans lien avec S-7. `test_noms.js` dépendait du jour (aucune semaine
+  avec finale en cours à l'heure réelle : horloge fixée dans la semaine copiée). `test_commentaire_v02.js` a révélé
+  une vraie course dans `CommentaryManager` : pendant les 80 ms avant une ligne de priorité 3, une ligne de priorité
+  1 du match en cours pouvait passer et parler par-dessus ; l'antenne reste réservée pendant ce trou (le test
+  provoque maintenant la course à coup sûr).
+- **Tests** : `test_journees.Fatigue.test_playoffs_apres_la_pause`, `test_retraites.TestNomsPris`,
+  `test_saison28_serveur.Generateur.test_limite_par_cellule`.
 
 ### Annexe — `.github/workflows/semaine.yml`
 
