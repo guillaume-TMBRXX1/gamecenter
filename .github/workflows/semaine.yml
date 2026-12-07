@@ -64,6 +64,11 @@ jobs:
           GC_ADMIN_KEY: ${{ secrets.GC_ADMIN_KEY }}
         run: python outils/ci/votes_supporters.py --data data
       - name: Calculer la semaine (≈ 75 min si elle est à produire)
+        env:
+          # S-7 (README sections 146-150) : fatigue d'une journée à l'autre et forme au jour le jour, allumées pour
+          # les semaines qui commencent le 01/01/2027 ou après (saison 2, calcul du 30/12) ; la saison 1 reste comme avant
+          GC_S7_FATIGUE: "2027-01-01"
+          GC_S7_FORME: "2027-01-01"
         run: python generer_semaine.py --suivante --data data --notebook NFL_Sim_GameCenter.ipynb
       - name: Contrôler le moteur (audit de toutes les semaines)
         # bloque la publication si une anomalie grave est trouvée (score faux, horloge, semaine dupliquée…)

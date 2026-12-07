@@ -4302,6 +4302,19 @@ série du classement cumulé.
 - **Tests** : `test_journees.Fatigue.test_playoffs_apres_la_pause`, `test_retraites.TestNomsPris`,
   `test_saison28_serveur.Generateur.test_limite_par_cellule`.
 
+### 151. Saison de 28 jours, S-7 allumé pour la saison 2 (07/12/2026)
+
+- **Décision** (Guillaume, 07/12) : la fatigue d'une journée à l'autre (S-7b) et la forme au jour le jour (S-7c)
+  s'allument au début de la saison 2.
+- **Comment** : un interrupteur `GC_S7_*` accepte maintenant une date `AAAA-MM-JJ` en plus de `on` / `off` : allumé
+  pour les semaines qui commencent ce jour-là ou après (`GC_WEEK_START`, passé au notebook par `generer_semaine.py` ;
+  sans lui, éteint). `semaine.yml`, étape « Calculer la semaine » : `GC_S7_FATIGUE` et `GC_S7_FORME` à `2027-01-01`.
+  Les semaines du 11/12, 18/12 et 25/12 (saison 1) se calculent comme avant ; la semaine du 01/01/2027 (calcul du
+  mercredi 30/12, secours le jeudi 31/12) est la première avec S-7 ; le site affiche alors la fraîcheur et la forme
+  du jour (S-7e) au fil des journées.
+- **Revenir en arrière** : remettre `off` dans `semaine.yml` (ou supprimer les deux lignes) avant le calcul.
+- **Tests** : `test_journees.Fatigue.test_allume_a_partir_d_une_date`, `test_workflow_saison_2`.
+
 ### Annexe — `.github/workflows/semaine.yml`
 
 ```yaml
