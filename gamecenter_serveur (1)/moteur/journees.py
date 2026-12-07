@@ -67,7 +67,16 @@ FORME_JOUR_REPOS = 0.6      # part gardée par jour sans match
 
 
 def _on(nom):
-    return (os.environ.get(nom) or "off").strip().lower() in ("on", "1", "oui", "yes", "true")
+    """Interrupteur S-7 : « on » (toujours), « off » (défaut), ou une date AAAA-MM-JJ : allumé pour les semaines qui
+    commencent ce jour-là ou après (GC_WEEK_START, passé au notebook par generer_semaine.py ; sans lui, éteint).
+    Activation au début de la saison 2 (décision du 07/12/2026) : GC_S7_FATIGUE=GC_S7_FORME=2027-01-01 (semaine.yml)."""
+    v = (os.environ.get(nom) or "off").strip().lower()
+    if v in ("on", "1", "oui", "yes", "true"):
+        return True
+    if len(v) == 10 and v[4] == "-" and v[7] == "-":
+        debut = (os.environ.get("GC_WEEK_START") or "").strip()[:10]
+        return bool(debut) and debut >= v
+    return False
 
 
 def fatigue_on():

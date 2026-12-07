@@ -212,6 +212,8 @@ repartait de joueurs frais alors qu'une équipe joue 17 jours d'affilée), cotes
     rosters), fatigue qui suit le calendrier après la pause (quarts du jour 22). Avec S-7, jours 8-17 : blessures 0,47
     (0,44 sans), points 53,4 (51,8), domicile 46 % (45 %), écart entre équipes un peu resserré ; au jour 17, DT 83,
     plancher 78 tenu. Rien ne s'oppose à l'activation au 01/01/2027. README, section 150.
+  - **Activation** (décidée le 07/12/2026) : `GC_S7_FATIGUE` et `GC_S7_FORME` à `2027-01-01` dans `semaine.yml` ;
+    première semaine avec S-7 : celle du 01/01/2027 (calcul du 30/12). README, section 151.
 
 ## 7. Points à décider (Guillaume)
 

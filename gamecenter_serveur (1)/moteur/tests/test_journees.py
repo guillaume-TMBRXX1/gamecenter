@@ -141,6 +141,22 @@ class Fatigue(unittest.TestCase):
             self.assertEqual(JN.energie_depart(e, "VEC_DT1", 4), 100.0)
             self.assertEqual(JN.depart_journee(e, 4), {})
 
+    def test_allume_a_partir_d_une_date(self):
+        """Activation au début de la saison 2 : GC_S7_*=2027-01-01 n'allume que les semaines du 01/01/2027 et après."""
+        for semaine, attendu in (("2026-12-25", False), ("2027-01-01", True), ("2027-01-08", True), ("", False)):
+            with mock.patch.dict(os.environ, {"GC_S7_FATIGUE": "2027-01-01", "GC_S7_FORME": "2027-01-01",
+                                              "GC_WEEK_START": semaine}):
+                self.assertEqual((JN.fatigue_on(), JN.forme_on()), (attendu, attendu), semaine)
+        with mock.patch.dict(os.environ, {"GC_S7_FATIGUE": "n'importe quoi", "GC_WEEK_START": "2027-01-01"}):
+            self.assertFalse(JN.fatigue_on())
+
+    def test_workflow_saison_2(self):
+        """semaine.yml allume S-7 pour les semaines de la saison 2 (calcul du 30/12/2026), pas avant."""
+        wf = open(os.path.join(os.path.dirname(__file__), "..", "..", "..", ".github", "workflows", "semaine.yml"),
+                  encoding="utf-8").read()
+        self.assertIn('GC_S7_FATIGUE: "2027-01-01"', wf)
+        self.assertIn('GC_S7_FORME: "2027-01-01"', wf)
+
 
 class Forme(unittest.TestCase):
     """S-7c : la forme au jour le jour (GC_S7_FORME=on)."""
