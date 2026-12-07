@@ -663,6 +663,22 @@ def _quota(etat, cle, partants, quota):
     return sorted(tit + banc), ajout
 
 
+def noms_pris(etat, team, ligue=False):
+    """Noms qu'une recrue ne peut pas prendre. ligue faux : ceux de l'équipe. ligue vrai (étape 7.3, avec le banc) :
+    tous ceux portés dans la ligue, y compris les joueurs partis que les recrues ont remplacés (S-7f, 07/12/2026 : au
+    hors-saison, une recrue du banc avait repris le nom d'un titulaire parti à la retraite, et le contrôle des rosters
+    bloquait la semaine 1 de la saison 2). ligue peut aussi être un ensemble de noms déjà portés (notebook :
+    `_bn_noms_portes()`, l'historique complet), ajoutés aux précédents."""
+    J = etat["joueurs"].values()
+    if not ligue:
+        return {x["name"] for x in J if x["team"] == team}
+    pris = {x["name"] for x in J} | {(x.get("recrue") or {}).get("remplace") for x in J}
+    if not isinstance(ligue, bool):
+        pris |= set(ligue)
+    pris.discard(None)
+    return pris
+
+
 def retraites(etat, cle, noms, ligue=False, draft=None, annonces=None, quota=None):
     """Remplace (en place) les joueurs qui partent par une recrue ; renvoie les mouvements (week.json).
     ligue (étape 7.3, avec le banc) : le nom de la recrue n'est porté par personne dans la ligue (sinon : dans l'équipe).
@@ -677,7 +693,7 @@ def retraites(etat, cle, noms, ligue=False, draft=None, annonces=None, quota=Non
         partants, hors_quota = _quota(etat, cle, partants, quota)
     for pid in partants:
         j = etat["joueurs"][pid]
-        pris = {x["name"] for x in etat["joueurs"].values() if ligue or x["team"] == j["team"]}
+        pris = noms_pris(etat, j["team"], ligue)
         a = None
         if draft is not None and not j.get("banc"):
             r, a = draft(etat, pid, j, cle, noms, pris)
@@ -711,7 +727,7 @@ def draft_ete(etat, cle, noms, ligue, draft, annonces, deja=()):
             continue
         pid = cand[0][1]
         j = etat["joueurs"][pid]
-        pris = {x["name"] for x in etat["joueurs"].values() if ligue or x["team"] == team}
+        pris = noms_pris(etat, team, ligue)
         r, a = draft(etat, pid, j, cle, noms, pris)
         b = round(bonus * (n - 1 - i) / (n - 1), 1) if n > 1 else 0.0
         for x in [r] + [p["player"] for p in a.get("prospects") or []]:
