@@ -33,7 +33,10 @@ def notebook_env(monday, weeks_dir, prev_week_json=None):
             "GC_FANS": fans or ""}                                         # FO-3 : choix des supporters (facultatif)
 
 
-def run_notebook(monday, weeks_dir, prev_week_json=None, notebook=NOTEBOOK, timeout=3600):
+def run_notebook(monday, weeks_dir, prev_week_json=None, notebook=NOTEBOOK, timeout=7200):
+    """timeout : par cellule. 7200 s depuis le 07/12/2026 (S-7f) : la cellule 15.1 d'une semaine de playoffs
+    (25/12 : demi-finales, finale, hors-saison) prend ≈ 33 min ici, ≈ 60 min sur les machines de GitHub ; la limite
+    du job (semaine.yml, 150 min) reste le garde-fou."""
     import nbformat
     from nbclient import NotebookClient
     os.makedirs(weeks_dir, exist_ok=True)

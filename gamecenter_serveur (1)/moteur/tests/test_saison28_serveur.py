@@ -389,6 +389,15 @@ class Bandeau(unittest.TestCase):
 
 
 class Generateur(unittest.TestCase):
+    def test_limite_par_cellule(self):
+        """S-7f : la cellule 15.1 d'une semaine de playoffs dépasse 60 min sur GitHub ; la limite par cellule doit
+        rester au-dessus, et sous celle du job (semaine.yml, 150 min)."""
+        import inspect
+        import generer_semaine as G
+        t = inspect.signature(G.run_notebook).parameters["timeout"].default
+        self.assertGreaterEqual(t, 7200)
+        self.assertLess(t, 150 * 60)
+
     def test_passage_au_vendredi(self):
         import generer_semaine as G
         self.assertEqual(G.next_week_start(date(2026, 11, 23)), date(2026, 11, 30))
