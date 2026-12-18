@@ -295,6 +295,20 @@ class Week:
         out["champion"] = s.get("champion") if "FINAL" in out["playoffs"] else None
         return out
 
+    def standings_start(self):
+        """Saison de 28 jours, semaines 2 et suivantes : le classement en entrant dans la semaine (le dernier de la
+        semaine d'avant de la même saison). Sans lui, la page montrait 0-0 partout jusqu'à la fin du premier créneau."""
+        if not hasattr(self, "_st0"):
+            self._st0 = None
+            s = self.season or {}
+            if s.get("number") is not None and (s.get("week") or 1) > 1:
+                avant = [w for w in load_weeks().values() if w.monday < self.monday and (w.season or {}).get("number")
+                         == s["number"] and w.doc.get("standings_by_slot")]
+                if avant:
+                    w = max(avant, key=lambda x: x.monday)
+                    self._st0 = max(w.doc["standings_by_slot"], key=lambda x: x["after_slot"])["table"]
+        return self._st0
+
     def completed_slots(self, t):
         s = 0
         for k in range(1, self.nslots + 1):
@@ -343,6 +357,7 @@ class Week:
         out = {"schema": d["schema"], "week": d["week"], "teams": d["teams"],
                "schedule": [self.public_game(g, t) for g in self.sched],
                "standings_by_slot": d["standings_by_slot"][:cs],
+               "standings_start": self.standings_start(),
                "futures": [f for f in d["futures"] if f["after_slot"] <= cs],
                "standings": None, "seeds": None, "champion": None, "runner_up": None,
                "season": self.public_season(t)}       # saison de 28 jours : {number, week, start, …} ; None avant
