@@ -7865,6 +7865,7 @@ function standingsAt(t){
   if(S28&&!NSLOTS&&SW.standings) return {table:SW.standings,slot:1};   /* S-5b : semaine 4, le classement final de la saison */
   const s=completedSlots(t);
   if(s>0) return {table:SW.standings_by_slot[s-1].table,slot:s};
+  if(SW.standings_start) return {table:SW.standings_start,slot:0};   /* saison, semaine 2+ : le classement de fin de semaine d'avant */
   return {table:Object.keys(SW.teams).map((a,i)=>({rank:i+1,team:a,gp:0,w:0,l:0,t:0,pct:0,pf:0,pa:0,diff:0,home:'0-0-0',away:'0-0-0',streak:'',last5:'',tiebreak:null})),slot:0};
 }
 function futuresAt(t){ const s=completedSlots(t); return SW.futures.find(f=>f.after_slot===s)||SW.futures[0]; }
