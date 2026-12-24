@@ -13,8 +13,12 @@ let fail=0; const check=(c,msg)=>{ console.log((c?'  ✓ ':'  ✗ ')+msg); if(!c
 const nb=JSON.parse(fs.readFileSync(NB,'utf8'));
 const cell=nb.cells.map(c=>c.source.join('')).find(s=>s.includes("NGS_TEMPLATE = r'''")&&s.includes('def render_ngs_gamecenter'));
 const a=cell.indexOf("NGS_TEMPLATE = r'''")+"NGS_TEMPLATE = r'''".length, TPL=cell.slice(a,cell.indexOf("'''",a));
-const week=fs.readdirSync(DATA).filter(w=>w.startsWith('week_')).sort().pop();
-const W=JSON.parse(fs.readFileSync(path.join(DATA,week,'week.json'),'utf8'));
+/* 24/12/2026 : la dernière semaine qui a un match de saison régulière (la semaine 4 d'une saison de 28 jours n'a que
+   des playoffs) */
+const lire=w=>JSON.parse(fs.readFileSync(path.join(DATA,w,'week.json'),'utf8'));
+const week=fs.readdirSync(DATA).filter(w=>w.startsWith('week_')&&fs.existsSync(path.join(DATA,w,'week.json'))).sort().reverse()
+  .find(w=>(lire(w).schedule||[]).some(g=>g.phase==='regular'));
+const W=lire(week);
 const G=W.schedule.find(g=>g.phase==='regular'), feed=JSON.parse(fs.readFileSync(path.join(DATA,week,G.feed),'utf8'));
 const js=o=>JSON.stringify(o).replace(/<\//g,'<\\/');            /* comme _gc_json */
 const doc=TPL.replace(/__UID__/g,'gcxtest').replace('__BET__','null').replace('__FEED__',js(feed));
